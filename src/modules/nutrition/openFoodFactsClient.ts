@@ -53,7 +53,7 @@ export async function findFoodByBarcode(barcode: string): Promise<OffProduct | n
       name: p.product_name ?? "Producto desconocido",
       brand: p.brands,
       serving_size: p.serving_size,
-      kcal: Math.round(Number(n["energy-kcal_100g"] ?? n["energy_100g"] / 4.184 ?? 0)),
+      kcal: Math.round(Number(n["energy-kcal_100g"] ?? (n["energy_100g"] != null ? n["energy_100g"] / 4.184 : 0))) || 0,
       protein_g: Number(n.proteins_100g ?? 0),
       carbs_g: Number(n.carbohydrates_100g ?? 0),
       fat_g: Number(n.fat_100g ?? 0),

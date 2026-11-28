@@ -32,11 +32,16 @@ const uid = () => `food_${Date.now().toString(36)}_${Math.random().toString(36).
 export async function ensurePreloadedFoods(): Promise<void> {
   const db = await openDatabase();
   const { queryAsync: q } = await import("@/modules/persistence/db");
-  const existing = await q<{ cnt: number }>(db, "SELECT COUNT(*) as cnt FROM foods WHERE source = 'precargado'", []);
-  if (existing[0]?.cnt > 0) return;
+  // Idempotente POR NOMBRE: así los alimentos nuevos también llegan a quien ya
+  // tenía la base cargada (antes solo se insertaban en instalaciones nuevas).
+  const existingRows = await q<{ name: string }>(db, "SELECT name FROM foods WHERE source = 'precargado'", []);
+  const existingNames = new Set(existingRows.map((r) => r.name));
+  const missing = PRELOAD_FOODS.filter((f) => !existingNames.has(f.name));
+  const combosMissing = PRELOAD_COMBOS.filter((c) => !existingNames.has(c.name));
+  if (missing.length === 0 && combosMissing.length === 0) return;
 
   const now = Date.now();
-  for (const f of PRELOAD_FOODS) {
+  for (const f of missing) {
     const id = uid();
     await execAsync(
       db,
@@ -52,7 +57,7 @@ export async function ensurePreloadedFoods(): Promise<void> {
   }
 
   // Combos
-  for (const combo of PRELOAD_COMBOS) {
+  for (const combo of combosMissing) {
     // Resolver food_id de cada item por name
     const items: Array<{ food_id: string; grams: number }> = [];
     for (const item of combo.items) {

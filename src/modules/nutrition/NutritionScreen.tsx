@@ -27,6 +27,7 @@ import {
   type FoodRow
 } from "./foodRepo";
 import { BarcodeScannerScreen } from "./BarcodeScannerScreen";
+import { MealChatCard } from "./MealChatCard";
 import { readWeightHistory } from "@/modules/health/readers/bodyCompositionReader";
 import { useSettingsStore } from "@/store/settingsStore";
 
@@ -315,6 +316,9 @@ export const NutritionScreen: React.FC = () => {
           </View>
         )}
       </View>
+
+      {/* === Registro por chat: "comí 250g de arroz, agua 3 litros…" === */}
+      <MealChatCard foods={allFoods} onLogged={refresh} />
 
       {/* === Card: Macros con barras modernas === */}
       {macros && (

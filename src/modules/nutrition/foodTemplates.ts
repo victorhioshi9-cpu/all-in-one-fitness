@@ -124,7 +124,20 @@ export const PRELOAD_FOODS: FoodTemplate[] = [
   { name: "Empanada", serving_unit: "unidad", serving_size: 1, kcal: 250, protein_g: 8, carbs_g: 28, fat_g: 11, fiber_g: 1 },
   { name: "Tamales", serving_unit: "unidad", serving_size: 1, kcal: 290, protein_g: 9, carbs_g: 35, fat_g: 13, fiber_g: 3 },
   { name: "Humita", serving_unit: "unidad", serving_size: 1, kcal: 180, protein_g: 5, carbs_g: 28, fat_g: 6, fiber_g: 3 },
-  { name: "Chicharrón de pollo", serving_unit: "g", serving_size: 150, kcal: 320, protein_g: 25, carbs_g: 8, fat_g: 20, fiber_g: 0 }
+  { name: "Chicharrón de pollo", serving_unit: "g", serving_size: 150, kcal: 320, protein_g: 25, carbs_g: 8, fat_g: 20, fiber_g: 0 },
+  // --- Añadidos v0.3.8 (para el registro por chat) ---
+  { name: "Verduras mixtas cocidas", serving_unit: "g", serving_size: 150, kcal: 35, protein_g: 2, carbs_g: 7, fat_g: 0.3, fiber_g: 3 },
+  { name: "Ensalada mixta", serving_unit: "g", serving_size: 150, kcal: 20, protein_g: 1.2, carbs_g: 3.5, fat_g: 0.3, fiber_g: 1.8 },
+  { name: "Choclo cocido", serving_unit: "g", serving_size: 150, kcal: 96, protein_g: 3.4, carbs_g: 21, fat_g: 1.5, fiber_g: 2.4 },
+  { name: "Jugo de naranja", serving_unit: "ml", serving_size: 250, kcal: 45, protein_g: 0.7, carbs_g: 10, fat_g: 0.2, fiber_g: 0.2 },
+  { name: "Gaseosa", serving_unit: "ml", serving_size: 350, kcal: 42, protein_g: 0, carbs_g: 10.6, fat_g: 0, fiber_g: 0 },
+  { name: "Naranja", serving_unit: "unidad", serving_size: 1, kcal: 62, protein_g: 1.2, carbs_g: 15, fat_g: 0.2, fiber_g: 3 },
+  { name: "Pan francés", serving_unit: "unidad", serving_size: 1, kcal: 130, protein_g: 4, carbs_g: 25, fat_g: 1, fiber_g: 1 },
+  { name: "Mantequilla", serving_unit: "g", serving_size: 10, kcal: 717, protein_g: 0.9, carbs_g: 0.1, fat_g: 81, fiber_g: 0 },
+  { name: "Aceite vegetal", serving_unit: "ml", serving_size: 10, kcal: 884, protein_g: 0, carbs_g: 0, fat_g: 100, fiber_g: 0 },
+  { name: "Azúcar", serving_unit: "g", serving_size: 5, kcal: 387, protein_g: 0, carbs_g: 100, fat_g: 0, fiber_g: 0 },
+  { name: "Miel", serving_unit: "g", serving_size: 15, kcal: 304, protein_g: 0.3, carbs_g: 82, fat_g: 0, fiber_g: 0 },
+  { name: "Chocolate oscuro", serving_unit: "g", serving_size: 25, kcal: 546, protein_g: 5, carbs_g: 60, fat_g: 31, fiber_g: 7 },
 ];
 
 /**
