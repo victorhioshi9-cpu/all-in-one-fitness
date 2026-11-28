@@ -18,6 +18,9 @@ import { openDatabase, queryAsync } from "@/modules/persistence/db";
 import { Card, Chip, PrimaryButton, SectionHeader } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { CATEGORY_ICON, LEVEL_COLOR } from "./ExerciseLibraryScreen";
+import { PoseAnimator, partsForMuscles } from "./movement/PoseAnimator";
+import { guideForExercise } from "./movement/techniqueGuides";
+import { patternForExercise } from "./movement/patterns";
 
 interface SetRow { weight_kg: number; reps: number; est_1rm_kg: number | null; created_at: number }
 
@@ -71,6 +74,8 @@ export const ExerciseDetailScreen: React.FC = () => {
   }
 
   const level = exerciseLevel(ex.id);
+  const hasAnimation = !!patternForExercise(ex.id);
+  const technique = guideForExercise(ex.id);
   const launchCoach = () => {
     navigation.navigate("Main", { screen: "Coach", params: { exerciseId: ex.id, nonce: Date.now() } });
   };
@@ -103,13 +108,64 @@ export const ExerciseDetailScreen: React.FC = () => {
         )}
       </Card>
 
+      {hasAnimation && (
+        <>
+          <SectionHeader title="Cómo se hace" />
+          <Card style={{ alignItems: "center" }} elevated>
+            <PoseAnimator exerciseId={ex.id} width={280} highlight={partsForMuscles(muscles.primary)} />
+            <Text style={styles.animNote}>Ilustración orientativa · en naranja, el músculo que trabaja</Text>
+          </Card>
+        </>
+      )}
+
+      {technique && (
+        <>
+          {technique.variant && (
+            <Card style={[styles.tipCard, { marginTop: spacing.md }]}>
+              <Icon name="information-circle-outline" size={22} color={colors.accent} />
+              <Text style={styles.tipText}>{technique.variant}</Text>
+            </Card>
+          )}
+          <SectionHeader title="Paso a paso" />
+          <Card>
+            {technique.guide.steps.map((st, i) => (
+              <View key={i} style={[styles.stepRow, i > 0 && styles.stepBorder]}>
+                <View style={styles.stepNum}><Text style={styles.stepNumText}>{i + 1}</Text></View>
+                <Text style={styles.stepText}>{st}</Text>
+              </View>
+            ))}
+          </Card>
+
+          <SectionHeader title="Errores comunes" />
+          <Card>
+            {technique.guide.mistakes.map((m, i) => (
+              <View key={i} style={[styles.stepRow, i > 0 && styles.stepBorder]}>
+                <Icon name="warning-outline" size={18} color={colors.warning} />
+                <Text style={styles.stepText}>{m}</Text>
+              </View>
+            ))}
+          </Card>
+
+          <Card style={[styles.tipCard, { marginTop: spacing.md }]}>
+            <Icon name="leaf-outline" size={22} color={colors.ok} />
+            <Text style={styles.tipText}>{technique.guide.breathing}</Text>
+          </Card>
+          {technique.guide.tip && (
+            <Card style={[styles.tipCard, { marginTop: spacing.sm }]}>
+              <Icon name="flash-outline" size={22} color={colors.bottom} />
+              <Text style={styles.tipText}>{technique.guide.tip}</Text>
+            </Card>
+          )}
+        </>
+      )}
+
       <SectionHeader title="Músculos trabajados" />
       <View style={styles.chipsRow}>
         {muscles.primary.map((m) => <Chip key={m} label={MUSCLE_LABEL[m]} active />)}
         {muscles.secondary.map((m) => <Chip key={m} label={MUSCLE_LABEL[m]} />)}
       </View>
 
-      <SectionHeader title="Técnica clave" />
+      <SectionHeader title="Ajuste para el Coach AI" />
       <Card style={styles.tipCard}>
         <Icon name="bulb-outline" size={22} color={colors.bottom} />
         <Text style={styles.tipText}>{ex.calibrationHint}</Text>
@@ -190,5 +246,11 @@ const styles = StyleSheet.create({
     width: 120, backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.md,
     borderWidth: 1, borderColor: colors.line, gap: 8
   },
-  relName: { color: colors.text, fontSize: 13, fontWeight: "700" }
+  relName: { color: colors.text, fontSize: 13, fontWeight: "700" },
+  animNote: { color: colors.textDim, fontSize: 11, marginTop: spacing.sm },
+  stepRow: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start", paddingVertical: spacing.sm },
+  stepBorder: { borderTopWidth: 1, borderTopColor: colors.line },
+  stepNum: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.accentDim, alignItems: "center", justifyContent: "center" },
+  stepNumText: { color: colors.accent, fontWeight: "800", fontSize: 12 },
+  stepText: { color: colors.text, flex: 1, fontSize: 14, lineHeight: 20 }
 });
