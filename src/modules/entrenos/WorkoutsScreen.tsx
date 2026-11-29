@@ -92,7 +92,7 @@ export const WorkoutsScreen: React.FC = () => {
          WHERE e.id IN (SELECT DISTINCT exercise_id FROM sets ORDER BY created_at DESC LIMIT 5)`,
         []
       );
-      const sugg = [];
+      const sugg: any[] = [];
       for (const ex of exercises) {
         const s = await computeDoubleProgression({
           exerciseId: ex.id, minReps: 6, maxReps: 8, targetSets: 4, weightIncrementKg: 2.5

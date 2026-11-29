@@ -36,6 +36,8 @@ export interface OnboardingData {
   bodyFatManualPct?: number | null;
   /** % de grasa leído de la báscula vía Health Connect (se actualiza solo). */
   bodyFatScalePct?: number | null;
+  /** Ajuste calórico del coach adaptativo (±kcal/día). */
+  calorieAdjust?: number;
   /** Experiencia de entrenamiento (define volumen y frecuencia del plan). */
   experience?: Experience | null;
 }
@@ -62,6 +64,8 @@ interface SettingsState extends OnboardingData, ComputedTargets {
   toggle: (key: "keepScreenAwake" | "voiceCoach" | "audioTones" | "accidentalTouchGuard") => void;
   setExport: (f: "json" | "csv") => void;
   setOnboardingData: (data: Partial<OnboardingData>) => void;
+  /** Aplica el ajuste calórico del coach y recalcula objetivos. */
+  setCalorieAdjust: (kcal: number) => void;
   /** Guarda el % de grasa de la báscula (HC) y recalcula objetivos. */
   setScaleBodyFat: (pct: number | null) => void;
   setOnboardingCompleted: (done: boolean) => void;
@@ -100,7 +104,8 @@ export function computeTargets(data: OnboardingData): ComputedTargets {
     const plan = buildPlan({
       weightKg, heightCm, ageYears, gender, goal, activityLevel,
       experience: data.experience ?? "intermediate",
-      bodyFatPct: data.bodyFatManualPct ?? data.bodyFatScalePct ?? null
+      bodyFatPct: data.bodyFatManualPct ?? data.bodyFatScalePct ?? null,
+      kcalAdjust: data.calorieAdjust ?? 0
     });
     return {
       bmrKcal: plan.calories.bmr,
@@ -141,6 +146,7 @@ function serialize(state: SettingsState): Record<string, unknown> {
     activityLevel: state.activityLevel,
     bodyFatManualPct: state.bodyFatManualPct,
     bodyFatScalePct: state.bodyFatScalePct,
+    calorieAdjust: state.calorieAdjust,
     experience: state.experience,
     // Computados (caché)
     bmrKcal: state.bmrKcal,
@@ -167,6 +173,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   activityLevel: null,
   bodyFatManualPct: null,
   bodyFatScalePct: null,
+  calorieAdjust: 0,
   experience: "intermediate",
 
   // Computados
@@ -189,6 +196,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           activityLevel: parsed.activityLevel ?? null,
           bodyFatManualPct: parsed.bodyFatManualPct ?? null,
           bodyFatScalePct: parsed.bodyFatScalePct ?? null,
+          calorieAdjust: parsed.calorieAdjust ?? 0,
           experience: parsed.experience ?? "intermediate"
         };
         const targets = computeTargets(merged);
@@ -221,10 +229,24 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       // null explícito = borrar; undefined = conservar el valor actual
       bodyFatManualPct: data.bodyFatManualPct !== undefined ? data.bodyFatManualPct : get().bodyFatManualPct,
       bodyFatScalePct: get().bodyFatScalePct,
+      calorieAdjust: get().calorieAdjust ?? 0,
       experience: data.experience !== undefined ? data.experience : get().experience
     };
     const targets = computeTargets(merged);
     set({ ...merged, ...targets });
+    AsyncStorage.setItem(PERSIST_KEY, JSON.stringify(serialize(get())));
+  },
+
+  setCalorieAdjust: (kcal) => {
+    const cur = get();
+    const v = Math.round(Math.max(-700, Math.min(700, kcal)));
+    const merged: OnboardingData = {
+      heightCm: cur.heightCm, weightKg: cur.weightKg, ageYears: cur.ageYears,
+      gender: cur.gender, goal: cur.goal, activityLevel: cur.activityLevel,
+      bodyFatManualPct: cur.bodyFatManualPct, bodyFatScalePct: cur.bodyFatScalePct,
+      calorieAdjust: v, experience: cur.experience
+    };
+    set({ calorieAdjust: v, ...computeTargets(merged) });
     AsyncStorage.setItem(PERSIST_KEY, JSON.stringify(serialize(get())));
   },
 
@@ -234,7 +256,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const merged: OnboardingData = {
       heightCm: cur.heightCm, weightKg: cur.weightKg, ageYears: cur.ageYears,
       gender: cur.gender, goal: cur.goal, activityLevel: cur.activityLevel,
-      bodyFatManualPct: cur.bodyFatManualPct, bodyFatScalePct: pct, experience: cur.experience
+      bodyFatManualPct: cur.bodyFatManualPct, bodyFatScalePct: pct, calorieAdjust: cur.calorieAdjust ?? 0, experience: cur.experience
     };
     set({ bodyFatScalePct: pct, ...computeTargets(merged) });
     AsyncStorage.setItem(PERSIST_KEY, JSON.stringify(serialize(get())));

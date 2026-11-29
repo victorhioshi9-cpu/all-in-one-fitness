@@ -27,12 +27,12 @@ import { RecommendationsScreen } from "@/modules/recommendations/Recommendations
 import { RemindersScreen } from "@/modules/reminders/localNotifications";
 import { ProfileScreen } from "@/modules/profile/ProfileScreen";
 import { PlanScreen } from "@/modules/plan/PlanScreen";
+import { WeeklyCoachScreen } from "@/modules/coach/WeeklyCoachScreen";
+import { MealPlanScreen } from "@/modules/nutrition/MealPlanScreen";
 import { PhysiqueScreen } from "@/modules/physique/PhysiqueScreen";
 import { HomeScreen } from "@/modules/home/HomeScreen";
 import { ExerciseLibraryScreen } from "@/modules/library/ExerciseLibraryScreen";
 import { ExerciseDetailScreen } from "@/modules/library/ExerciseDetailScreen";
-import { ProgressScreen } from "@/modules/stats/ProgressScreen";
-import { AchievementsScreen } from "@/modules/stats/AchievementsScreen";
 import { Icon, type IconName } from "@/components/Icon";
 
 import { exportWorkoutAsJson, exportWorkoutAsCsv, exportFullBackupAsJson, exportTableAsCsv } from "@/modules/export/exportService";
@@ -102,15 +102,15 @@ const ExportScreenImpl: React.FC = () => {
 const TabBarMoreScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const items: { label: string; target: string; icon: IconName }[] = [
     { label: "Mi perfil", target: "Profile", icon: "person-outline" },
-    { label: "Progreso y gráficas", target: "Progress", icon: "stats-chart-outline" },
-    { label: "Logros y racha", target: "Achievements", icon: "trophy-outline" },
     { label: "Mi plan", target: "Plan", icon: "flag-outline" },
+    { label: "Coach semanal", target: "WeeklyCoach", icon: "analytics-outline" },
     { label: "Readiness", target: "Readiness", icon: "pulse-outline" },
     { label: "Salud y wearables", target: "Health", icon: "heart-outline" },
     { label: "Análisis físico (foto)", target: "Physique", icon: "image-outline" },
     { label: "Calendario", target: "Calendar", icon: "calendar-outline" },
     { label: "Periodización", target: "Periodization", icon: "stats-chart-outline" },
-    { label: "Plan de comidas", target: "MealPlanner", icon: "restaurant-outline" },
+    { label: "Menú automático del día", target: "MealPlan", icon: "nutrition-outline" },
+    { label: "Plan semanal + compras", target: "MealPlanner", icon: "restaurant-outline" },
     { label: "Recomendaciones", target: "Recommendations", icon: "bulb-outline" },
     { label: "Recordatorios", target: "Reminders", icon: "alarm-outline" },
     { label: "Exportar datos", target: "Export", icon: "download-outline" }
@@ -233,13 +233,13 @@ export const RootNavigator: React.FC = () => {
         )}
       </Stack.Screen>
       <Stack.Screen name="More" component={TabBarMoreScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Más" }} />
-      <Stack.Screen name="Progress" component={ProgressScreen} options={{ headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTitle: "Progreso" }} />
-      <Stack.Screen name="Achievements" component={AchievementsScreen} options={{ headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTitle: "Logros y racha" }} />
       <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={{ headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTitle: "Ejercicio" }} />
       <Stack.Screen name="Readiness" component={ReadinessScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Readiness" }} />
       <Stack.Screen name="Health" component={HealthConnectScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Salud & Wearables" }} />
       <Stack.Screen name="Profile" component={ProfileScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Mi perfil" }} />
       <Stack.Screen name="Plan" component={PlanScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Mi plan" }} />
+      <Stack.Screen name="MealPlan" component={MealPlanScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Menú automático" }} />
+      <Stack.Screen name="WeeklyCoach" component={WeeklyCoachScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Coach semanal" }} />
       <Stack.Screen name="Physique" component={PhysiqueScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Análisis físico" }} />
       <Stack.Screen name="Calendar" component={CalendarScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Calendario" }} />
       <Stack.Screen name="Periodization" component={PeriodizationScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Periodización" }} />

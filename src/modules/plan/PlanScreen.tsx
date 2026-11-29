@@ -38,9 +38,10 @@ export const PlanScreen: React.FC = () => {
       weightKg: scaleWeight ?? s.weightKg, heightCm: s.heightCm, ageYears: s.ageYears,
       gender: s.gender, goal: s.goal, activityLevel: s.activityLevel,
       experience: s.experience ?? "intermediate",
-      bodyFatPct: s.bodyFatManualPct ?? scaleFat ?? null
+      bodyFatPct: s.bodyFatManualPct ?? scaleFat ?? null,
+      kcalAdjust: s.calorieAdjust ?? 0
     });
-  }, [s.heightCm, s.weightKg, s.ageYears, s.gender, s.goal, s.activityLevel, s.experience, s.bodyFatManualPct, scaleFat, scaleWeight]);
+  }, [s.heightCm, s.weightKg, s.ageYears, s.gender, s.goal, s.activityLevel, s.experience, s.bodyFatManualPct, s.calorieAdjust, scaleFat, scaleWeight]);
 
   if (!plan) {
     return (
@@ -122,6 +123,12 @@ export const PlanScreen: React.FC = () => {
         <Text key={i} style={styles.note}>💡 {n}</Text>
       ))}
 
+      <Pressable style={styles.btn} onPress={() => navigation.navigate("WeeklyCoach")}>
+        <Text style={styles.btnText}>📈 Coach semanal y ajuste de calorías</Text>
+      </Pressable>
+      <Pressable style={styles.btn} onPress={() => navigation.navigate("MealPlan")}>
+        <Text style={styles.btnText}>🍽 Generar mi menú del día</Text>
+      </Pressable>
       <Pressable style={styles.btn} onPress={() => navigation.navigate("Physique")}>
         <Text style={styles.btnText}>📸 Analizar mi físico con foto</Text>
       </Pressable>

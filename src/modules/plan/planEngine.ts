@@ -27,6 +27,8 @@ export interface PlanInput {
   experience: Experience;
   /** % de grasa (báscula o manual). */
   bodyFatPct?: number | null;
+  /** Ajuste calórico (±kcal/día) aplicado por el coach adaptativo según tu progreso real. */
+  kcalAdjust?: number;
 }
 
 export interface PlanExercise { name: string; sets: number; reps: string; presetId?: string }
@@ -40,7 +42,7 @@ export interface PersonalPlan {
   bmiCategory: string;
   bodyFatPct: number | null;
   leanMassKg: number | null;
-  calories: { bmr: number; tdee: number; target: number; delta: number };
+  calories: { bmr: number; tdee: number; target: number; delta: number; /** objetivo SIN el ajuste del coach */ baseTarget: number; adjust: number };
   macros: { proteinG: number; fatG: number; carbsG: number; fiberG: number };
   /** Ritmo de cambio de peso esperado (kg/semana, negativo = pierde). */
   weeklyChangeKg: { min: number; max: number };
@@ -200,8 +202,12 @@ export function buildPlan(input: PlanInput): PersonalPlan {
       break;
     }
   }
-  const target = Math.max(tdee + delta, goalEff === "lose" ? Math.max(bmr, gender === "male" ? 1500 : 1200) : 1200);
+  const floor = goalEff === "lose" ? Math.max(bmr, gender === "male" ? 1500 : 1200) : 1200;
+  const baseTarget = Math.max(tdee + delta, floor);
+  const adjust = Math.round(input.kcalAdjust ?? 0);
+  const target = Math.max(baseTarget + adjust, floor);
   const realDelta = target - tdee;
+  if (adjust !== 0) notes.push(`Tu coach ajustó ${adjust > 0 ? "+" : ""}${adjust} kcal/día según tu progreso real (peso y comidas de las últimas semanas).`);
 
   // --- Macros ---
   const protFactor =
@@ -273,7 +279,7 @@ export function buildPlan(input: PlanInput): PersonalPlan {
     goal, goalLabel: GOAL_TITLE[goal], headline,
     bmi: +bmi.toFixed(1), bmiCategory: bmiCategory(bmi),
     bodyFatPct: bf, leanMassKg,
-    calories: { bmr, tdee, target, delta: realDelta },
+    calories: { bmr, tdee, target, delta: realDelta, baseTarget, adjust: target - baseTarget },
     macros: { proteinG, fatG, carbsG, fiberG },
     weeklyChangeKg,
     training: {
