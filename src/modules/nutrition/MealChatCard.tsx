@@ -12,6 +12,7 @@ import React, { useMemo, useState } from "react";
 import { View, Text, TextInput, Pressable, StyleSheet, Keyboard } from "react-native";
 import { colors, spacing, radius } from "@/theme/colors";
 import { logFood, addWater, type FoodRow } from "./foodRepo";
+import { FoodFinderModal } from "./FoodFinderModal";
 import { parseMealText, recompute, type ParsedItem, type MealName, type ParserFood } from "./mealParser";
 
 const MEALS: MealName[] = ["desayuno", "almuerzo", "cena", "snack"];
@@ -29,6 +30,7 @@ export const MealChatCard: React.FC<Props> = ({ foods, onLogged }) => {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [finderFor, setFinderFor] = useState<ParsedItem | null>(null);
 
   const calculate = () => {
     Keyboard.dismiss();
@@ -65,6 +67,15 @@ export const MealChatCard: React.FC<Props> = ({ foods, onLogged }) => {
     const sameClass = (it.food?.serving_unit === "unidad") === (f.serving_unit === "unidad");
     const amount = sameClass ? it.amount : f.serving_unit === "unidad" ? 1 : f.serving_size;
     update(it.key, (i) => recompute({ ...i, estimated: sameClass ? i.estimated : true }, f, amount));
+    setExpanded(null);
+  };
+
+  /** Alimento elegido en el buscador/creador para un item (no encontrado o a cambiar). */
+  const applyFound = (it: ParsedItem, f: FoodRow) => {
+    const pf = f as unknown as ParserFood;
+    const hint = it.amount > 0 && pf.serving_unit !== "unidad" ? it.amount : pf.serving_unit === "unidad" ? 1 : pf.serving_size;
+    update(it.key, (i) => recompute({ ...i, candidates: [pf, ...i.candidates.filter((c) => c.id !== pf.id)].slice(0, 4), estimated: !(it.amount > 0) }, pf, hint));
+    setFinderFor(null);
     setExpanded(null);
   };
 
@@ -131,9 +142,12 @@ export const MealChatCard: React.FC<Props> = ({ foods, onLogged }) => {
               {g.rows.map((it) => (
                 <View key={it.key} style={styles.row}>
                   <View style={styles.rowTop}>
-                    <Pressable style={{ flex: 1 }} onPress={() => setExpanded(expanded === it.key ? null : it.key)}>
+                    <Pressable style={{ flex: 1 }} onPress={() => (it.food ? setExpanded(expanded === it.key ? null : it.key) : setFinderFor(it))}>
                       {it.unmatched || !it.food ? (
-                        <Text style={styles.unmatched}>❓ No encontré "{it.raw}"</Text>
+                        <>
+                          <Text style={styles.unmatched}>❓ No encontré "{it.raw}"</Text>
+                          <Text style={styles.change}>Toca para buscar online o crearlo</Text>
+                        </>
                       ) : (
                         <Text style={styles.name}>{it.food.name} <Text style={styles.change}>· cambiar</Text></Text>
                       )}
@@ -166,7 +180,9 @@ export const MealChatCard: React.FC<Props> = ({ foods, onLogged }) => {
                           <Text style={[styles.chipText, it.food?.id === c.id && { color: colors.bg }]}>{c.name}</Text>
                         </Pressable>
                       ))}
-                      {it.candidates.length === 0 && <Text style={styles.meta}>Sin alternativas: añádelo con el buscador 🔍 de abajo.</Text>}
+                      <Pressable style={styles.chip} onPress={() => setFinderFor(it)}>
+                        <Text style={styles.chipText}>🔍 Buscar otro…</Text>
+                      </Pressable>
                     </View>
                   )}
                 </View>
@@ -211,6 +227,13 @@ export const MealChatCard: React.FC<Props> = ({ foods, onLogged }) => {
           </Text>
         </View>
       )}
+
+      <FoodFinderModal
+        visible={!!finderFor}
+        initialQuery={finderFor?.raw.replace(/[0-9.,]+\s*(kg|gr|g|ml|l|litros?)?/gi, "").replace(/\b(de|del)\b/gi, "").trim() ?? ""}
+        onClose={() => setFinderFor(null)}
+        onPick={(f) => finderFor && applyFound(finderFor, f)}
+      />
     </View>
   );
 };

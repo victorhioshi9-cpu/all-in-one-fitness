@@ -24,10 +24,10 @@ import { colors, spacing, radius } from "@/theme/colors";
 import {
   ensurePreloadedFoods, searchFoods, getAllFoods, logFood,
   getDailyMacros, addWater, getDailyWater, getDailySupplements,
-  type FoodRow
-} from "./foodRepo";
+  type FoodRow, searchFoodsSmart } from "./foodRepo";
 import { BarcodeScannerScreen } from "./BarcodeScannerScreen";
 import { MealChatCard } from "./MealChatCard";
+import { FoodFinderModal } from "./FoodFinderModal";
 import { readWeightHistory } from "@/modules/health/readers/bodyCompositionReader";
 import { useSettingsStore } from "@/store/settingsStore";
 
@@ -214,6 +214,7 @@ export const NutritionScreen: React.FC = () => {
   const [allFoods, setAllFoods] = useState<FoodRowExt[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<FoodCategory>("all");
   const [showSearch, setShowSearch] = useState(false);
+  const [showFinder, setShowFinder] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<FoodRow[]>([]);
@@ -250,9 +251,15 @@ export const NutritionScreen: React.FC = () => {
   const doSearch = useCallback(async (q: string) => {
     setQuery(q);
     if (q.length < 2) { setResults([]); return; }
-    const r = await searchFoods(q);
+    const r = await searchFoodsSmart(q); // sin tildes, varias palabras, por relevancia
     setResults(r);
   }, []);
+
+  /** Selecciona un alimento con su cantidad inicial correcta (1 si se mide en unidades). */
+  const pickFood = (f: FoodRow) => {
+    setSelectedFood(f);
+    setGrams(f.serving_unit === "unidad" ? 1 : f.serving_size || 100);
+  };
 
   const handleLogFood = async () => {
     if (!selectedFood) return;
@@ -412,7 +419,7 @@ export const NutritionScreen: React.FC = () => {
             <Pressable
               key={f.id}
               style={({ pressed }: { pressed: boolean }) => [styles.foodRow, pressed && styles.foodRowPressed]}
-              onPress={() => { setSelectedFood(f); setGrams(f.serving_size); }}
+              onPress={() => pickFood(f)}
             >
               <Text style={styles.foodRowEmoji}>
                 {emojiForFood(f.name, "🍽")}
@@ -540,6 +547,9 @@ export const NutritionScreen: React.FC = () => {
             ))}
           </ScrollView>
 
+          <Pressable style={styles.moreFoodsBtn} onPress={() => setShowFinder(true)}>
+            <Text style={styles.moreFoodsText}>🌐 Buscar online · ➕ Crear alimento · 🍳 Receta · 📥 Importar</Text>
+          </Pressable>
           {results.length === 0 && query.length > 0 && (
             <Text style={styles.noResults}>Sin resultados para "{query}"</Text>
           )}
@@ -552,7 +562,7 @@ export const NutritionScreen: React.FC = () => {
             renderItem={({ item }) => (
               <Pressable
                 style={({ pressed }: { pressed: boolean }) => [styles.foodItem, pressed && styles.foodItemPressed]}
-                onPress={() => { setSelectedFood(item); setShowSearch(false); }}
+                onPress={() => { pickFood(item); setShowSearch(false); }}
               >
                 <Text style={styles.foodItemEmoji}>{emojiForFood(item.name, "🍽")}</Text>
                 <View style={{ flex: 1 }}>
@@ -567,6 +577,13 @@ export const NutritionScreen: React.FC = () => {
         </View>
       </Modal>
 
+      <FoodFinderModal
+        visible={showFinder}
+        initialQuery={query}
+        onClose={() => setShowFinder(false)}
+        onPick={(food) => { setShowFinder(false); setShowSearch(false); pickFood(food); refresh(); }}
+      />
+
       {/* === Modal gramos === */}
       <Modal visible={!!selectedFood} animationType="slide" transparent={true}>
         {selectedFood && (
@@ -577,15 +594,15 @@ export const NutritionScreen: React.FC = () => {
             </View>
             <Text style={styles.foodMeta}>
               {selectedFood.kcal} kcal · {selectedFood.protein_g}P · {selectedFood.carbs_g}C · {selectedFood.fat_g}F
-              {" / 100" + selectedFood.serving_unit}
+              {selectedFood.serving_unit === "unidad" ? " / unidad" : " / 100" + selectedFood.serving_unit}
             </Text>
             <View style={styles.gramsRow}>
-              <Pressable style={styles.stepBtn} onPress={() => setGrams(Math.max(10, grams - 25))}>
-                <Text style={styles.stepBtnText}>-25</Text>
+              <Pressable style={styles.stepBtn} onPress={() => setGrams(Math.max(selectedFood.serving_unit === "unidad" ? 1 : 10, grams - (selectedFood.serving_unit === "unidad" ? 1 : 25)))}>
+                <Text style={styles.stepBtnText}>{selectedFood.serving_unit === "unidad" ? "-1" : "-25"}</Text>
               </Pressable>
               <Text style={styles.gramsValue}>{grams}{selectedFood.serving_unit === "unidad" ? " un" : selectedFood.serving_unit}</Text>
-              <Pressable style={styles.stepBtn} onPress={() => setGrams(grams + 25)}>
-                <Text style={styles.stepBtnText}>+25</Text>
+              <Pressable style={styles.stepBtn} onPress={() => setGrams(grams + (selectedFood.serving_unit === "unidad" ? 1 : 25))}>
+                <Text style={styles.stepBtnText}>{selectedFood.serving_unit === "unidad" ? "+1" : "+25"}</Text>
               </Pressable>
             </View>
             <Text style={styles.calcPreview}>
@@ -875,6 +892,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderRadius: radius.md,
     borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.md
   },
+  moreFoodsBtn: { borderWidth: 1, borderColor: colors.accent, borderRadius: radius.md, paddingVertical: spacing.sm, alignItems: "center", marginBottom: spacing.sm },
+  moreFoodsText: { color: colors.accent, fontWeight: "700", fontSize: 12 },
   noResults: { color: colors.textMuted, textAlign: "center", marginTop: spacing.xl, fontSize: 14 },
   hintText: { color: colors.textMuted, textAlign: "center", marginTop: spacing.lg, fontSize: 13 },
   foodItem: {

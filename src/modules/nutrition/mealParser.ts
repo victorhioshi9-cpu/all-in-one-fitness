@@ -208,7 +208,7 @@ function canonicalTokens(s: string): string[] {
   return contentTokens(s).map((t) => ALIASES[t] ?? t);
 }
 
-function rank(query: string[], foods: ParserFood[], wantRaw: boolean, smallAmount: boolean): Array<{ f: ParserFood; score: number }> {
+function rank(query: string[], foods: ParserFood[], wantRaw: boolean, smallAmount: boolean, liquid = false): Array<{ f: ParserFood; score: number }> {
   const q = new Set(query);
   const hasState = query.some((t) => /^(crud|cocid|frit|sancochad|plancha|hervid|asad)/.test(t));
   const out: Array<{ f: ParserFood; score: number }> = [];
@@ -222,6 +222,7 @@ function rank(query: string[], foods: ParserFood[], wantRaw: boolean, smallAmoun
     if (hit === 0) continue;
     const coverage = hit / q.size;
     let score = coverage * 2 + hit / fset.size;
+    if (liquid && f.serving_unit === "ml") score += 0.6; // "300 ml de maracuyá" → jugo, no la fruta
     if (!hasState && ft.some((x) => /^(cocid|sancochad)/.test(x))) score += 0.3;
     if (!hasState && wantRaw && ft.some((x) => /^crud/.test(x))) score += 0.5;
     if (!hasState && smallAmount && ft.some((x) => /^crud/.test(x))) score += 0.2;
@@ -231,7 +232,7 @@ function rank(query: string[], foods: ParserFood[], wantRaw: boolean, smallAmoun
   return out.sort((a, b) => b.score - a.score);
 }
 
-function matchFood(nameFrag: string, foods: ParserFood[], grams: number): { food: ParserFood | null; candidates: ParserFood[] } {
+function matchFood(nameFrag: string, foods: ParserFood[], grams: number, liquid = false): { food: ParserFood | null; candidates: ParserFood[] } {
   const q = canonicalTokens(nameFrag);
   if (q.length === 0) return { food: null, candidates: [] };
   const byName = (n: string) => foods.find((f) => !f.is_combo && norm(f.name) === norm(n)) ?? null;
@@ -243,9 +244,11 @@ function matchFood(nameFrag: string, foods: ParserFood[], grams: number): { food
   if (q.length === 1 && keys.length === 1) {
     const name = keys[0] === "avena" && grams > 0 && grams <= 100 ? "Avena cruda" : DEFAULT_FOOD[keys[0]];
     preferred = byName(name);
+    // En volumen, si el alimento por defecto es sólido, no se fuerza (puede haber una bebida).
+    if (liquid && preferred && preferred.serving_unit !== "ml") preferred = null;
   }
 
-  const ranked = rank(q, foods, q.includes("avena") && grams > 0 && grams <= 100, grams > 0 && grams <= 60);
+  const ranked = rank(q, foods, q.includes("avena") && grams > 0 && grams <= 100, grams > 0 && grams <= 60, liquid);
   const candidates = ranked.slice(0, 4).map((r) => r.f);
   if (preferred) {
     const rest = candidates.filter((c) => c.id !== preferred!.id);
@@ -327,14 +330,18 @@ export function parseMealText(input: string, foods: ParserFood[], now = new Date
     const expanded: string[] = [];
     for (const f of frags) {
       const parts = f.split(/\bcon\b/).map((p) => p.trim()).filter(Boolean);
-      const known = (p: string) => canonicalTokens(p).some((t) => DEFAULT_FOOD[t]);
-      // "tallarin con pollo": si ambos lados son alimentos conocidos se registran por separado
-      // (el primero conserva la cantidad; el segundo se estima como una porción).
-      if (parts.length === 2 && known(parts[0]) && known(parts[1]) && matchFood(parts.join(" "), foods, 0).food === null) {
-        expanded.push(parts[0], parts[1]);
-      } else if (parts.length === 2 && known(parts[0]) && known(parts[1]) && !foods.some((fd) => canonicalTokens(fd.name).includes(canonicalTokens(parts[0])[0]) && canonicalTokens(fd.name).includes(canonicalTokens(parts[1])[canonicalTokens(parts[1]).length - 1]))) {
-        expanded.push(parts[0], parts[1]);
-      } else expanded.push(f);
+      if (parts.length === 2) {
+        // Se separa ("cuy asado con papa amarilla") solo si cada lado es un alimento
+        // y NINGÚN alimento de la base cubre la frase completa (p. ej. "arroz con pollo" sí existe).
+        const whole = extractQty(f).rest;
+        const wq = canonicalTokens(whole);
+        const w = matchFood(whole, foods, 0);
+        const covers = !!w.food && wq.every((t) => canonicalTokens(w.food!.name).some((x) => x === t || x.startsWith(t)));
+        const a = matchFood(extractQty(parts[0]).rest, foods, 0).food;
+        const b = matchFood(extractQty(parts[1]).rest, foods, 0).food;
+        if (!covers && a && b) { expanded.push(parts[0], parts[1]); continue; }
+      }
+      expanded.push(f);
     }
     for (const frag of expanded) {
       const q = extractQty(frag);
@@ -359,11 +366,12 @@ export function parseMealText(input: string, foods: ParserFood[], now = new Date
 
       // ---------- ALIMENTO ----------
       const grams = q.kind === "mass" || q.kind === "volume" ? q.value : 0;
-      const { food, candidates } = matchFood(q.rest, foods, grams);
+      const liquid = q.kind === "volume" || (q.kind === "household" && /^(vaso|botella|lata|taza)$/.test(q.unit ?? ""));
+      const { food, candidates } = matchFood(q.rest, foods, grams, liquid);
       if (!food) {
         items.push({
-          key: key(), raw: frag, kind: "food", meal: seg.meal, food: null, candidates: [], amount: 0,
-          amountLabel: "?", ml: 0, kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, estimated: false, unmatched: true
+          key: key(), raw: frag, kind: "food", meal: seg.meal, food: null, candidates: [], amount: grams,
+          amountLabel: grams > 0 ? `${grams} g` : "?", ml: 0, kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, estimated: false, unmatched: true
         });
         continue;
       }
