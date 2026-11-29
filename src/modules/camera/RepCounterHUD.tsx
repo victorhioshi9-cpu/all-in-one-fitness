@@ -16,7 +16,7 @@ import React from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
 import { useAnimatedReaction, runOnJS } from "react-native-reanimated";
-import { colors, spacing, radius } from "@/theme/colors";
+import { colors, spacing, radius, glass, glow } from "@/theme/colors";
 import type { RepPhase, RepSummary } from "@/modules/biomechanics/repStateMachine";
 import type { DetectedFault } from "@/modules/biomechanics/faultDetector";
 
@@ -50,7 +50,17 @@ export const RepCounterHUD: React.FC<RepCounterHUDProps> = ({
           <Text style={styles.countNumber}>{count}</Text>
           <Text style={styles.countLabel}>REPS</Text>
           {targetReps > 0 && (
-            <Text style={styles.countTarget}>/ {targetReps}</Text>
+            <>
+              <Text style={styles.countTarget}>/ {targetReps}</Text>
+              <View style={styles.progressTrack}>
+                <View
+                  style={[
+                    styles.progressFill,
+                    { width: `${Math.min(100, (count / targetReps) * 100)}%`, backgroundColor: count >= targetReps ? colors.ok : colors.accent }
+                  ]}
+                />
+              </View>
+            </>
           )}
         </View>
         <View style={styles.rightStats}>
@@ -127,12 +137,12 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl
   },
   countCard: {
-    backgroundColor: "rgba(8, 10, 14, 0.85)",
+    backgroundColor: glass.bg,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.dim,
+    borderColor: glass.border,
     minWidth: 120,
     alignItems: "center"
   },
@@ -154,12 +164,12 @@ const styles = StyleSheet.create({
     marginTop: 2
   },
   rightStats: {
-    backgroundColor: "rgba(8, 10, 14, 0.85)",
+    backgroundColor: glass.bg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: colors.dim,
+    borderColor: glass.border,
     minWidth: 160,
     gap: 6
   },
@@ -192,8 +202,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     minHeight: 64
   },
-  btnPrimary: { backgroundColor: colors.accent },
-  btnSecondary: { backgroundColor: "rgba(255,255,255,0.08)", borderWidth: 1, borderColor: colors.dim },
+  btnPrimary: { backgroundColor: colors.accent, ...glow(colors.accent) },
+  progressTrack: { alignSelf: "stretch", height: 5, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.12)", marginTop: spacing.sm, overflow: "hidden" },
+  progressFill: { height: 5, borderRadius: 3 },
+  btnSecondary: { backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border },
   btnPrimaryText: { color: "#08080c", fontSize: 17, fontWeight: "800" },
   btnSecondaryText: { color: colors.textMuted, fontSize: 15, fontWeight: "700" }
 });

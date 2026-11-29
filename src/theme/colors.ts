@@ -61,13 +61,13 @@ export const colors = {
 
 /** Escala tipográfica (Rediseño v0.5). */
 export const type = {
-  display: { fontSize: 34, fontWeight: "800" as const, letterSpacing: -0.5 },
-  title: { fontSize: 24, fontWeight: "800" as const, letterSpacing: -0.3 },
-  heading: { fontSize: 17, fontWeight: "700" as const },
-  body: { fontSize: 14, fontWeight: "500" as const },
-  caption: { fontSize: 12, fontWeight: "600" as const },
-  overline: { fontSize: 11, fontWeight: "800" as const, letterSpacing: 1.2 },
-  metric: { fontSize: 28, fontWeight: "800" as const, letterSpacing: -0.5 }
+  display: { fontFamily: "Inter-ExtraBold", fontSize: 34, letterSpacing: -0.5 },
+  title: { fontFamily: "Inter-ExtraBold", fontSize: 24, letterSpacing: -0.3 },
+  heading: { fontFamily: "Inter-Bold", fontSize: 17 },
+  body: { fontFamily: "Inter-Medium", fontSize: 14 },
+  caption: { fontFamily: "Inter-SemiBold", fontSize: 12 },
+  overline: { fontFamily: "Inter-ExtraBold", fontSize: 11, letterSpacing: 1.2 },
+  metric: { fontFamily: "Inter-ExtraBold", fontSize: 28, letterSpacing: -0.5 }
 };
 
 /** Sombra suave para tarjetas elevadas. */

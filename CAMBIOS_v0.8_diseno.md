@@ -23,3 +23,26 @@ la base de datos ni la lógica de negocio.
 
 ## Cómo poner fotos reales
 Reemplaza cualquier JPG de `assets/img/` manteniendo el nombre (16:9, ~960×540).
+
+---
+
+## Segunda ronda (v0.8.1)
+
+- **Entrenos:** tarjeta de rutina del día con portada (según tipo de rutina), rutinas sugeridas
+  como tarjetas con imagen, día activo con brillo, historial con borde de acento.
+- **Nutrición:** cabecera con imagen y **anillo de calorías real** (antes era un círculo fijo,
+  no mostraba el progreso); pasa a rojo si te excedes.
+- **Progreso y Logros:** las pantallas existían pero no estaban en la navegación
+  (Progreso navegaba a "Achievements", que no estaba registrada). Ahora están en el
+  stack, en el menú "Más" y hay acceso rápido "Progreso" en Inicio.
+- **Tipografía Inter:** `assets/fonts/` (4 pesos, subconjunto latino ~56 KB c/u, licencia OFL),
+  `src/theme/fonts.ts`, carga en `App.tsx` antes del primer render. La escala `type`
+  y los componentes de `ui` ya la usan; los textos con `fontWeight` suelto siguen con la
+  fuente del sistema (se pueden migrar poco a poco con `font.bold`, etc.).
+- **HUD del Coach (solo estética):** paneles tipo cristal, barra de progreso hacia el objetivo
+  de reps y botón "Terminar serie" con brillo. No se tocó la lógica de conteo ni CameraScreen.
+
+## Tercera ronda (v0.8.2)
+- **Coach – selector de ejercicios:** cada categoría es un banner con portada; tarjetas y
+  steppers con bordes más suaves, botones con brillo, título con Inter. Solo estilos: no se
+  tocó la lógica de conteo, peso extra, objetivo de reps, descanso ni FormGuideBox.

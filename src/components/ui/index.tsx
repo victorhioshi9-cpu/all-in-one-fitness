@@ -213,7 +213,7 @@ export const CoverTile: React.FC<{
     <ImageBackground source={source} resizeMode="cover" style={{ flex: 1, justifyContent: "flex-end" }}>
       <GradientFill colors={overlay.bottom} start={[0, 0]} end={[0, 1]} />
       <View style={{ padding: spacing.sm + 2 }}>
-        <Text style={{ color: colors.bright, fontWeight: "800", fontSize: 14 }} numberOfLines={1}>{label}</Text>
+        <Text style={{ color: colors.bright, fontFamily: "Inter-ExtraBold", fontSize: 14 }} numberOfLines={1}>{label}</Text>
         {sublabel ? <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: "600" }} numberOfLines={1}>{sublabel}</Text> : null}
       </View>
     </ImageBackground>
@@ -285,19 +285,19 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl, marginBottom: spacing.md
   },
   sectionTitle: { ...type.heading, color: colors.bright },
-  sectionAction: { color: colors.accent, fontWeight: "700", fontSize: 13 },
+  sectionAction: { color: colors.accent, fontFamily: "Inter-Bold", fontSize: 13 },
   chip: {
     flexDirection: "row", alignItems: "center", gap: 6,
     paddingHorizontal: spacing.md, paddingVertical: 7,
     borderRadius: radius.xl, borderWidth: 1, borderColor: colors.dim,
     backgroundColor: colors.surface
   },
-  chipText: { color: colors.textMuted, fontWeight: "700", fontSize: 12 },
+  chipText: { color: colors.textMuted, fontFamily: "Inter-Bold", fontSize: 12 },
   btn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
     paddingVertical: 14, paddingHorizontal: spacing.xl, borderRadius: radius.lg
   },
-  btnText: { fontWeight: "800", fontSize: 15 },
-  ringLabel: { color: colors.bright, fontSize: 18, fontWeight: "800" },
-  ringSub: { color: colors.textMuted, fontSize: 10, fontWeight: "700", marginTop: 1 }
+  btnText: { fontFamily: "Inter-ExtraBold", fontSize: 15 },
+  ringLabel: { color: colors.bright, fontSize: 18, fontFamily: "Inter-ExtraBold" },
+  ringSub: { color: colors.textMuted, fontSize: 10, fontFamily: "Inter-Bold", marginTop: 1 }
 });

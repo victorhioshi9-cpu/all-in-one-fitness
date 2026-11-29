@@ -16,14 +16,16 @@ import { voiceCoach } from "@/modules/audioCoach/voiceCoach";
 import React, { useState, useRef, useMemo, useEffect } from "react";
 import {
   View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions,
-  ActivityIndicator, Linking, Alert, TextInput, Keyboard, AppState, Switch, Vibration
+  ActivityIndicator, Linking, Alert, TextInput, Keyboard, AppState, Switch, Vibration, ImageBackground
 } from "react-native";
 import { Camera, useCameraPermission, useCameraDevice } from "react-native-vision-camera";
 import { useIsFocused, useRoute } from "@react-navigation/native";
 import { useKeepAwake } from "expo-keep-awake";
 
 import { EXERCISE_PRESETS, type ExercisePreset } from "@/modules/biomechanics/exercisePresets";
-import { colors, spacing, radius } from "@/theme/colors";
+import { colors, spacing, radius, glow } from "@/theme/colors";
+import { GradientFill } from "@/components/ui";
+import { COVERS } from "@/theme/images";
 import { usePoseDetection } from "./hooks/usePoseDetection";
 import { LiveFormEngine, EMPTY_SNAPSHOT, type LiveSnapshot } from "@/modules/biomechanics/liveFormEngine";
 import { FormGuideBox } from "./FormGuideBox";
@@ -476,10 +478,13 @@ export const CameraScreen: React.FC = () => {
                 style={styles.categoryHeader}
                 onPress={() => setCollapsedCats((c) => ({ ...c, [cat]: !isCollapsed }))}
               >
-                <Text style={styles.categoryEmoji}>{meta.emoji}</Text>
-                <Text style={styles.categoryLabel}>{meta.label}</Text>
-                <Text style={styles.categoryCount}>{exercises.length}</Text>
-                <Text style={styles.categoryChevron}>{isCollapsed ? "▸" : "▾"}</Text>
+                <ImageBackground source={COVERS[cat]} resizeMode="cover" style={styles.categoryBanner}>
+                  <GradientFill colors={["#08080c33", "#08080ce6"]} start={[0, 0]} end={[1, 0]} />
+                  <Text style={styles.categoryEmoji}>{meta.emoji}</Text>
+                  <Text style={styles.categoryLabel}>{meta.label}</Text>
+                  <Text style={styles.categoryCount}>{exercises.length}</Text>
+                  <Text style={styles.categoryChevron}>{isCollapsed ? "▸" : "▾"}</Text>
+                </ImageBackground>
               </Pressable>
 
               {!isCollapsed && (
@@ -703,14 +708,14 @@ const styles = StyleSheet.create({
 
   // Selector
   selectorContainer: { padding: spacing.lg, paddingTop: spacing.xl + 12, paddingBottom: spacing.xxl },
-  selectorTitle: { color: colors.bright, fontSize: 28, fontWeight: "800", marginBottom: spacing.xs },
+  selectorTitle: { color: colors.bright, fontSize: 34, fontFamily: "Inter-ExtraBold", letterSpacing: -0.5, marginBottom: spacing.xs },
   selectorSubtitle: { color: colors.textMuted, fontSize: 14, marginBottom: spacing.lg, lineHeight: 19 },
 
   stepperRow: { flexDirection: "row", gap: spacing.md, marginBottom: spacing.lg },
-  stepperBox: { flex: 1, backgroundColor: colors.bgCard, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim },
+  stepperBox: { flex: 1, backgroundColor: colors.bgCard, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line },
   stepperLabel: { color: colors.textMuted, fontSize: 12, marginBottom: spacing.sm, textAlign: "center" },
   stepperControls: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.md },
-  stepperBtn: { backgroundColor: colors.accent, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  stepperBtn: { ...glow(colors.accent), backgroundColor: colors.accent, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   stepperBtnText: { color: colors.bg, fontSize: 22, fontWeight: "900" },
   stepperValue: { color: colors.bright, fontSize: 22, fontWeight: "800", minWidth: 50, textAlign: "center" },
 
@@ -728,10 +733,12 @@ const styles = StyleSheet.create({
   // Categorías
   categoryBlock: { marginBottom: spacing.lg },
   categoryHeader: {
+    borderRadius: radius.lg, overflow: "hidden",
+    borderWidth: 1, borderColor: colors.line, marginBottom: spacing.sm
+  },
+  categoryBanner: {
     flexDirection: "row", alignItems: "center", gap: spacing.sm,
-    paddingVertical: spacing.sm, paddingHorizontal: spacing.sm,
-    backgroundColor: colors.bgCard, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.sm
+    paddingVertical: spacing.lg, paddingHorizontal: spacing.md
   },
   categoryEmoji: { fontSize: 18 },
   categoryLabel: { color: colors.bright, fontSize: 16, fontWeight: "700", flex: 1 },
@@ -739,7 +746,7 @@ const styles = StyleSheet.create({
   categoryChevron: { color: colors.textMuted, fontSize: 14, marginLeft: 4 },
 
   exGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  exCard: { width: "47%", backgroundColor: colors.bgCard, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim, position: "relative", overflow: "hidden" },
+  exCard: { width: "47%", backgroundColor: colors.bgCard, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, position: "relative", overflow: "hidden" },
   exStripe: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4 },
   exEmoji: { fontSize: 28, marginBottom: spacing.xs },
   exName: { color: colors.bright, fontSize: 14, fontWeight: "700", marginBottom: 2 },

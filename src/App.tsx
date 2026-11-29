@@ -17,7 +17,7 @@ import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { NavigationContainer, DarkTheme } from "@react-navigation/native";
-import { StyleSheet, Linking, Text, ScrollView, Pressable } from "react-native";
+import { StyleSheet, Linking, Text, ScrollView, Pressable, View } from "react-native";
 
 // debugLogger intercepta console.log/warn/error globalmente para que los logs
 // se vean en el DebugLogPanel (botón 🐞 flotante). Importar lo antes posible.
@@ -34,6 +34,7 @@ import { startSyncWorker } from "@/modules/sync/syncWorker";
 import { audioCoach } from "@/modules/audioCoach/audioCoach";
 import { widgetBridge } from "@/modules/widget/widgetBridge";
 import { colors } from "@/theme/colors";
+import { loadAppFonts } from "@/theme/fonts";
 
 // Pasos cuyo fallo NO debe bloquear el arranque de la UI.
 const BEST_EFFORT_STEPS = new Set([
@@ -90,6 +91,13 @@ export default function App() {
   const loadSettings = useSettingsStore((s) => s.loadFromStorage);
   const onboardingCompleted = useSettingsStore((s) => s.onboardingCompleted);
   const [startupError, setStartupError] = useState<string | null>(null);
+  // Las fuentes deben estar cargadas antes del primer render (en Android el
+  // texto ya pintado no se actualiza solo). Si fallan, se sigue con la del sistema.
+  const [fontsReady, setFontsReady] = useState(false);
+
+  useEffect(() => {
+    loadAppFonts().finally(() => setFontsReady(true));
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -166,6 +174,10 @@ export default function App() {
         <Text style={styles.errorMsg}>{startupError}</Text>
       </ScrollView>
     );
+  }
+
+  if (!fontsReady) {
+    return <View style={styles.root} />;
   }
 
   // Si el usuario no ha completado el onboarding, mostramos el wizard.

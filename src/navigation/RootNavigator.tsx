@@ -32,6 +32,8 @@ import { WeeklyCoachScreen } from "@/modules/coach/WeeklyCoachScreen";
 import { MealPlanScreen } from "@/modules/nutrition/MealPlanScreen";
 import { PhysiqueScreen } from "@/modules/physique/PhysiqueScreen";
 import { HomeScreen } from "@/modules/home/HomeScreen";
+import { ProgressScreen } from "@/modules/stats/ProgressScreen";
+import { AchievementsScreen } from "@/modules/stats/AchievementsScreen";
 import { ExerciseLibraryScreen } from "@/modules/library/ExerciseLibraryScreen";
 import { ExerciseDetailScreen } from "@/modules/library/ExerciseDetailScreen";
 import { Icon, type IconName } from "@/components/Icon";
@@ -116,6 +118,8 @@ const MORE_GROUPS: {
   {
     title: "Entrenamiento",
     items: [
+      { label: "Mi progreso", target: "Progress", icon: "trending-up-outline", color: "#22c55e" },
+      { label: "Logros y racha", target: "Achievements", icon: "trophy-outline", color: "#facc15" },
       { label: "Mi plan", target: "Plan", icon: "flag-outline", color: "#ff6b35" },
       { label: "Coach semanal", target: "WeeklyCoach", icon: "analytics-outline", color: "#3b82f6" },
       { label: "Periodización", target: "Periodization", icon: "stats-chart-outline", color: "#a855f7" },
@@ -283,6 +287,8 @@ export const RootNavigator: React.FC = () => {
       </Stack.Screen>
       <Stack.Screen name="More" component={TabBarMoreScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Más" }} />
       <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={{ headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTitle: "Ejercicio" }} />
+      <Stack.Screen name="Progress" component={ProgressScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTitle: "Progreso" }} />
+      <Stack.Screen name="Achievements" component={AchievementsScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTitle: "Logros" }} />
       <Stack.Screen name="Readiness" component={ReadinessScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Readiness" }} />
       <Stack.Screen name="Health" component={HealthConnectScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Salud & Wearables" }} />
       <Stack.Screen name="Profile" component={ProfileScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Mi perfil" }} />

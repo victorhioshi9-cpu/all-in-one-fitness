@@ -18,9 +18,11 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   View, Text, StyleSheet, Pressable, ScrollView, RefreshControl,
-  Modal, TextInput, FlatList
+  Modal, TextInput, FlatList, ImageBackground
 } from "react-native";
-import { colors, spacing, radius } from "@/theme/colors";
+import { colors, spacing, radius, glow } from "@/theme/colors";
+import { ProgressRing, GradientFill } from "@/components/ui";
+import { HERO_HOME } from "@/theme/images";
 import {
   ensurePreloadedFoods, searchFoods, getAllFoods, logFood,
   getDailyMacros, addWater, getDailyWater, getDailySupplements,
@@ -296,7 +298,13 @@ export const NutritionScreen: React.FC = () => {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
     >
       {/* === Header moderno con gradiente simulado === */}
-      <View style={styles.headerHero}>
+      <ImageBackground
+        source={HERO_HOME}
+        resizeMode="cover"
+        style={styles.headerHero}
+        imageStyle={{ borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl }}
+      >
+        <GradientFill colors={["#08080c99", "#08080cd9"]} start={[0, 0]} end={[0, 1]} />
         <View style={styles.headerHeroTop}>
           <View>
             <Text style={styles.headerGreeting}>Nutrición</Text>
@@ -310,6 +318,14 @@ export const NutritionScreen: React.FC = () => {
         {/* Anillo de calorías estilo Fitia */}
         {macros && (
           <View style={styles.calorieRing}>
+            <View style={StyleSheet.absoluteFill}>
+              <ProgressRing
+                size={200}
+                stroke={14}
+                progress={macros.kcal / Math.max(1, targetKcal)}
+                gradient={macros.kcal > targetKcal ? ["#ef4444", "#f97316"] : colors.gradientPrimary}
+              />
+            </View>
             <View style={styles.calorieRingInner}>
               <Text style={styles.calorieValue}>{Math.round(macros.kcal)}</Text>
               <Text style={styles.calorieLabel}>consumidas</Text>
@@ -322,7 +338,10 @@ export const NutritionScreen: React.FC = () => {
             </View>
           </View>
         )}
-      </View>
+      </ImageBackground>
+
+      {/* === Registro por chat: "comí 250g de arroz, agua 3 litros…" === */}
+      <MealChatCard foods={allFoods} onLogged={refresh} />
 
       {/* === Registro por chat: "comí 250g de arroz, agua 3 litros…" === */}
       <MealChatCard foods={allFoods} onLogged={refresh} />
@@ -698,6 +717,7 @@ const styles = StyleSheet.create({
   // === Header hero moderno ===
   headerHero: {
     backgroundColor: colors.surfaceElevated,
+    overflow: "hidden",
     borderBottomLeftRadius: radius.xl,
     borderBottomRightRadius: radius.xl,
     padding: spacing.xl,
@@ -725,6 +745,7 @@ const styles = StyleSheet.create({
     textTransform: "capitalize"
   },
   headerScanBtn: {
+    ...glow(colors.accent),
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -737,14 +758,10 @@ const styles = StyleSheet.create({
   // === Anillo de calorías estilo Fitia ===
   calorieRing: {
     alignSelf: "center",
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    borderWidth: 8,
-    borderColor: colors.accent,
+    width: 200,
+    height: 200,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.bg,
     marginTop: spacing.sm
   },
   calorieRingInner: { alignItems: "center" },
@@ -773,8 +790,8 @@ const styles = StyleSheet.create({
 
   // === Card de macros moderna ===
   macrosCard: {
-    backgroundColor: colors.surfaceElevated,
-    borderRadius: radius.lg,
+    backgroundColor: colors.bgCard,
+    borderRadius: radius.xl,
     padding: spacing.lg,
     marginHorizontal: spacing.lg,
     marginBottom: spacing.lg,

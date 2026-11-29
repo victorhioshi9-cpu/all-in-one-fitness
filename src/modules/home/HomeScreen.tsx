@@ -278,6 +278,7 @@ export const HomeScreen: React.FC = () => {
       <FadeIn delay={400}>
         <SectionHeader title="Accesos rápidos" />
         <View style={styles.grid}>
+          <Shortcut icon="trending-up-outline" color="#22c55e" label="Progreso" onPress={() => navigation.navigate("Progress")} />
           <Shortcut icon="flag-outline" color="#ff6b35" label="Mi plan" onPress={() => navigation.navigate("Plan")} />
           <Shortcut icon="heart-outline" color="#ef4444" label="Salud" onPress={() => navigation.navigate("Health")} />
           <Shortcut icon="calendar-outline" color="#3b82f6" label="Calendario" onPress={() => navigation.navigate("Calendar")} />
