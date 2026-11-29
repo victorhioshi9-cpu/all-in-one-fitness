@@ -4,7 +4,7 @@
  * botón para entrenarlo con el Coach AI.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { View, Text, ScrollView, StyleSheet, Pressable } from "react-native";
+import { View, Text, ScrollView, StyleSheet, Pressable, useWindowDimensions } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { colors, radius, spacing, type } from "@/theme/colors";
 import { EXERCISE_PRESETS } from "@/modules/biomechanics/exercisePresets";
@@ -17,6 +17,9 @@ import {
 import { openDatabase, queryAsync } from "@/modules/persistence/db";
 import { Card, Chip, PrimaryButton, SectionHeader } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { LineChart } from "@/components/charts";
+import { computeDoubleProgression, type DoubleProgressionSuggestion } from "@/modules/entrenos/doubleProgression";
+import { getRestHistory } from "@/modules/persistence/sessionRecorder";
 import { CATEGORY_ICON, LEVEL_COLOR } from "./ExerciseLibraryScreen";
 import { PoseAnimator, partsForMuscles } from "./movement/PoseAnimator";
 import { guideForExercise } from "./movement/techniqueGuides";
@@ -34,6 +37,10 @@ export const ExerciseDetailScreen: React.FC = () => {
   const [view, setView] = useState<BodyView>(muscles ? viewForMuscles(muscles.primary) : "front");
   const [history, setHistory] = useState<SetRow[]>([]);
   const [best1rm, setBest1rm] = useState<number | null>(null);
+  const { width: screenW } = useWindowDimensions();
+  const [rmPoints, setRmPoints] = useState<{ t: number; v: number; label: string }[]>([]);
+  const [sugg, setSugg] = useState<DoubleProgressionSuggestion | null>(null);
+  const [restAvg, setRestAvg] = useState<{ avg: number | null; samples: number }>({ avg: null, samples: 0 });
 
   useEffect(() => {
     if (muscles) setView(viewForMuscles(muscles.primary));
@@ -54,6 +61,16 @@ export const ExerciseDetailScreen: React.FC = () => {
           db, `SELECT MAX(est_1rm_kg) as b FROM sets WHERE exercise_id = ?`, [exerciseId]
         );
         setBest1rm(best[0]?.b ?? null);
+        // Evolución del 1RM estimado (mejor de cada día)
+        const rm = await queryAsync<{ d: string; m: number }>(
+          db,
+          `SELECT date(created_at/1000, 'unixepoch', 'localtime') as d, MAX(est_1rm_kg) as m
+           FROM sets WHERE exercise_id = ? AND est_1rm_kg > 0 GROUP BY d ORDER BY d ASC`,
+          [exerciseId]
+        );
+        setRmPoints(rm.map((r) => ({ t: new Date(r.d + "T00:00:00").getTime() / 86400000, v: r.m, label: r.d.slice(5).replace("-", "/") })));
+        setSugg(await computeDoubleProgression({ exerciseId, minReps: 6, maxReps: 8, targetSets: 4, weightIncrementKg: 2.5 }));
+        setRestAvg(await getRestHistory(exerciseId));
       } catch (err) {
         console.warn("[ExerciseDetail] historial falló:", err);
       }
@@ -193,6 +210,38 @@ export const ExerciseDetailScreen: React.FC = () => {
         )}
       </Card>
 
+      {(rmPoints.length >= 2 || sugg || restAvg.avg) && (
+        <>
+          <SectionHeader title="Tu progreso aquí" />
+          <Card>
+            {rmPoints.length >= 2 && (
+              <>
+                <Text style={styles.chartTitle}>1RM estimado</Text>
+                <LineChart
+                  points={rmPoints} width={screenW - spacing.lg * 4} height={130} unit=" kg"
+                  startLabel={rmPoints[0].label} endLabel={rmPoints[rmPoints.length - 1].label}
+                />
+              </>
+            )}
+            {sugg && (
+              <View style={[styles.prRow, { marginTop: spacing.md, marginBottom: 0 }]}>
+                <Icon name="trending-up-outline" size={18} color={colors.accent} />
+                <Text style={styles.suggText}>
+                  Próxima vez: <Text style={{ color: colors.bright, fontWeight: "800" }}>{sugg.nextWeight} kg × {sugg.nextTargetReps}</Text>
+                  {"\n"}<Text style={styles.muted}>{sugg.reason}</Text>
+                </Text>
+              </View>
+            )}
+            {restAvg.avg ? (
+              <View style={[styles.prRow, { marginTop: spacing.md, marginBottom: 0 }]}>
+                <Icon name="timer-outline" size={18} color={colors.concentric} />
+                <Text style={styles.suggText}>Descansas {restAvg.avg} s de media <Text style={styles.muted}>(últimas {restAvg.samples} series)</Text></Text>
+              </View>
+            ) : null}
+          </Card>
+        </>
+      )}
+
       {related.length > 0 && (
         <>
           <SectionHeader title="Ejercicios similares" />
@@ -234,6 +283,8 @@ const styles = StyleSheet.create({
   tipCard: { flexDirection: "row", gap: spacing.md, alignItems: "center" },
   tipText: { color: colors.text, flex: 1, fontSize: 15, lineHeight: 21 },
   muted: { color: colors.textMuted },
+  chartTitle: { color: colors.textMuted, fontSize: 12, fontWeight: "700", marginBottom: spacing.sm },
+  suggText: { color: colors.text, flex: 1, fontSize: 14, lineHeight: 20 },
   prRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: spacing.md },
   prText: { color: colors.bright, fontWeight: "800", fontSize: 15 },
   histRow: {

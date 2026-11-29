@@ -21,6 +21,7 @@ import { getExerciseMuscles, viewForMuscles, MUSCLE_LABEL, type MuscleId } from 
 import { BodyMap } from "@/modules/muscles/BodyMap";
 import { MuscleRecoveryCard } from "@/modules/muscles/MuscleRecoveryCard";
 import { Card, SectionHeader, ProgressRing, PrimaryButton } from "@/components/ui";
+import { useStats, useAchievements } from "@/modules/stats/useStats";
 import { Icon, type IconName } from "@/components/Icon";
 
 const DAY_NAMES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
@@ -58,7 +59,10 @@ export const HomeScreen: React.FC = () => {
   const [steps, setSteps] = useState<number | null>(null);
   const [sleepH, setSleepH] = useState<number | null>(null);
   const [readiness, setReadiness] = useState<ReadinessResult | null>(null);
-  const [streak, setStreak] = useState(0);
+  // Racha y logros comparten la capa de estadísticas (misma lógica que la pantalla de Logros)
+  const { bundle: statsBundle } = useStats();
+  const streak = statsBundle?.streak.current ?? 0;
+  const { fresh, dismissFresh } = useAchievements(statsBundle);
 
   const trainingProfile = useTrainingProfile();
   const todayRoutine: Routine | undefined = React.useMemo(
@@ -79,20 +83,6 @@ export const HomeScreen: React.FC = () => {
         );
         setKcal(r[0]?.k ?? 0);
         setProtein(r[0]?.p ?? 0);
-      })(),
-      (async () => {
-        const db = await openDatabase();
-        const rows = await queryAsync<{ d: string }>(
-          db,
-          `SELECT DISTINCT date(created_at/1000,'unixepoch','-5 hours') as d
-           FROM sets ORDER BY d DESC LIMIT 90`, []
-        );
-        const days = new Set(rows.map((r) => r.d));
-        let n = 0;
-        const cur = limaNow();
-        if (!days.has(limaISO(cur))) cur.setUTCDate(cur.getUTCDate() - 1); // hoy aún puede no haber entrenado
-        while (days.has(limaISO(cur))) { n++; cur.setUTCDate(cur.getUTCDate() - 1); }
-        setStreak(n);
       })(),
       readStepsForDay(day).then((r) => setSteps(r ? Math.round(r.value) : null)),
       readSleepForDay(day).then((s) => setSleepH(s ? s.asleepMs / 3600_000 : null)),
@@ -132,15 +122,31 @@ export const HomeScreen: React.FC = () => {
           <Text style={styles.display}>Tu día</Text>
         </View>
         {streak > 0 && (
-          <View style={styles.streak}>
+          <Pressable style={styles.streak} onPress={() => navigation.navigate("Achievements")}>
             <Icon name="flame" size={16} color={colors.accent} />
             <Text style={styles.streakText}>{streak} {streak === 1 ? "día" : "días"}</Text>
-          </View>
+          </Pressable>
         )}
         <Pressable onPress={() => navigation.navigate("More")} style={styles.menuBtn} hitSlop={8}>
           <Icon name="ellipsis-horizontal" size={20} color={colors.bright} />
         </Pressable>
       </View>
+
+      {/* Logros nuevos */}
+      {fresh.length > 0 && (
+        <Pressable onPress={() => { dismissFresh(); navigation.navigate("Achievements"); }}>
+          <Card style={styles.freshCard}>
+            <Icon name="trophy" size={26} color="#facc15" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.overline}>{fresh.length === 1 ? "NUEVO LOGRO" : `${fresh.length} LOGROS NUEVOS`}</Text>
+              <Text style={styles.freshText} numberOfLines={2}>
+                {fresh.slice(0, 3).map((f) => f.title).join(" · ")}{fresh.length > 3 ? ` y ${fresh.length - 3} más` : ""}
+              </Text>
+            </View>
+            <Icon name="chevron-forward" size={18} color={colors.textDim} />
+          </Card>
+        </Pressable>
+      )}
 
       {/* Rutina de hoy */}
       {todayRoutine && (
@@ -205,6 +211,8 @@ export const HomeScreen: React.FC = () => {
       {/* Accesos rápidos */}
       <SectionHeader title="Accesos rápidos" />
       <View style={styles.grid}>
+        <Shortcut icon="stats-chart-outline" label="Progreso" onPress={() => navigation.navigate("Progress")} />
+        <Shortcut icon="trophy-outline" label="Logros" onPress={() => navigation.navigate("Achievements")} />
         <Shortcut icon="flag-outline" label="Mi plan" onPress={() => navigation.navigate("Plan")} />
         <Shortcut icon="heart-outline" label="Salud" onPress={() => navigation.navigate("Health")} />
         <Shortcut icon="calendar-outline" label="Calendario" onPress={() => navigation.navigate("Calendar")} />
@@ -249,6 +257,8 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.line
   },
   overline: { ...type.overline, color: colors.accent },
+  freshCard: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.lg, borderColor: "#facc1566" },
+  freshText: { color: colors.bright, fontWeight: "700", fontSize: 14, marginTop: 2 },
   routineCard: { flexDirection: "row", gap: spacing.md, alignItems: "center", marginTop: spacing.lg },
   routineName: { ...type.title, color: colors.bright, marginTop: 4 },
   routineMeta: { color: colors.textMuted, fontSize: 12, marginTop: 4 },
