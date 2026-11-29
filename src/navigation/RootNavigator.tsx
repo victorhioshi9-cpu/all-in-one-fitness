@@ -13,7 +13,8 @@ import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Pressable, Text, View, ScrollView } from "react-native";
-import { colors, spacing } from "@/theme/colors";
+import { colors, spacing, glow } from "@/theme/colors";
+import { GradientBox, IconBadge } from "@/components/ui";
 
 import { CameraScreen } from "@/modules/camera/CameraScreen";
 import { ReadinessScreen } from "@/modules/intelligence/ReadinessScreen";
@@ -99,41 +100,85 @@ const ExportScreenImpl: React.FC = () => {
   );
 };
 
-const TabBarMoreScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const items: { label: string; target: string; icon: IconName }[] = [
-    { label: "Mi perfil", target: "Profile", icon: "person-outline" },
-    { label: "Mi plan", target: "Plan", icon: "flag-outline" },
-    { label: "Coach semanal", target: "WeeklyCoach", icon: "analytics-outline" },
-    { label: "Readiness", target: "Readiness", icon: "pulse-outline" },
-    { label: "Salud y wearables", target: "Health", icon: "heart-outline" },
-    { label: "Análisis físico (foto)", target: "Physique", icon: "image-outline" },
-    { label: "Calendario", target: "Calendar", icon: "calendar-outline" },
-    { label: "Periodización", target: "Periodization", icon: "stats-chart-outline" },
-    { label: "Menú automático del día", target: "MealPlan", icon: "nutrition-outline" },
-    { label: "Plan semanal + compras", target: "MealPlanner", icon: "restaurant-outline" },
-    { label: "Recomendaciones", target: "Recommendations", icon: "bulb-outline" },
-    { label: "Recordatorios", target: "Reminders", icon: "alarm-outline" },
-    { label: "Exportar datos", target: "Export", icon: "download-outline" }
-  ];
-  return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg, padding: spacing.lg }}>
-      <Text style={{ color: colors.bright, fontSize: 28, fontWeight: "800", marginBottom: spacing.lg }}>Más</Text>
-      {items.map(item => (
-        <Pressable
-          key={item.target}
-          style={{ backgroundColor: colors.bgCard, paddingVertical: spacing.lg, paddingHorizontal: spacing.md, borderRadius: 10, marginBottom: spacing.sm, flexDirection: "row", alignItems: "center", gap: spacing.md, borderWidth: 1, borderColor: colors.dim }}
-          onPress={() => navigation.navigate(item.target)}
-        >
-          <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: colors.accentDim, alignItems: "center", justifyContent: "center" }}>
-            <Icon name={item.icon} size={20} color={colors.accent} />
-          </View>
-          <Text style={{ color: colors.bright, fontSize: 16, fontWeight: "700", flex: 1 }}>{item.label}</Text>
-          <Icon name="chevron-forward" size={18} color={colors.textDim} />
-        </Pressable>
-      ))}
-    </ScrollView>
-  );
-};
+const MORE_GROUPS: {
+  title: string;
+  items: { label: string; target: string; icon: IconName; color: string }[];
+}[] = [
+  {
+    title: "Tu cuerpo y salud",
+    items: [
+      { label: "Mi perfil", target: "Profile", icon: "person-outline", color: "#ff6b35" },
+      { label: "Salud y wearables", target: "Health", icon: "heart-outline", color: "#ef4444" },
+      { label: "Readiness", target: "Readiness", icon: "pulse-outline", color: "#22c55e" },
+      { label: "Análisis físico (foto)", target: "Physique", icon: "image-outline", color: "#ec4899" }
+    ]
+  },
+  {
+    title: "Entrenamiento",
+    items: [
+      { label: "Mi plan", target: "Plan", icon: "flag-outline", color: "#ff6b35" },
+      { label: "Coach semanal", target: "WeeklyCoach", icon: "analytics-outline", color: "#3b82f6" },
+      { label: "Periodización", target: "Periodization", icon: "stats-chart-outline", color: "#a855f7" },
+      { label: "Calendario", target: "Calendar", icon: "calendar-outline", color: "#06b6d4" }
+    ]
+  },
+  {
+    title: "Nutrición",
+    items: [
+      { label: "Menú automático del día", target: "MealPlan", icon: "nutrition-outline", color: "#22c55e" },
+      { label: "Plan semanal + compras", target: "MealPlanner", icon: "restaurant-outline", color: "#f97316" }
+    ]
+  },
+  {
+    title: "Más herramientas",
+    items: [
+      { label: "Recomendaciones", target: "Recommendations", icon: "bulb-outline", color: "#facc15" },
+      { label: "Recordatorios", target: "Reminders", icon: "alarm-outline", color: "#8b5cf6" },
+      { label: "Exportar datos", target: "Export", icon: "download-outline", color: "#94a3b8" }
+    ]
+  }
+];
+
+const TabBarMoreScreen: React.FC<{ navigation: any }> = ({ navigation }) => (
+  <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}>
+    <Text style={{ color: colors.bright, fontSize: 30, fontWeight: "800", letterSpacing: -0.5, marginBottom: spacing.sm }}>Más</Text>
+    {MORE_GROUPS.map((g) => (
+      <View key={g.title}>
+        <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1.2, marginTop: spacing.lg, marginBottom: spacing.sm }}>
+          {g.title.toUpperCase()}
+        </Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+          {g.items.map((item) => (
+            <Pressable
+              key={item.target}
+              onPress={() => navigation.navigate(item.target)}
+              style={({ pressed }) => ({
+                width: "48.5%", backgroundColor: colors.bgCard, borderRadius: 16, padding: spacing.md,
+                borderWidth: 1, borderColor: colors.line, gap: spacing.md, minHeight: 96,
+                opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }]
+              })}
+            >
+              <IconBadge icon={item.icon} color={item.color} size={42} />
+              <Text style={{ color: colors.bright, fontSize: 14, fontWeight: "700" }} numberOfLines={2}>{item.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    ))}
+  </ScrollView>
+);
+
+/** Icono de pestaña con "píldora" de fondo cuando está activa. */
+const TabIcon: React.FC<{ on: IconName; off: IconName; color: string; focused: boolean }> = ({ on, off, color, focused }) => (
+  <View
+    style={{
+      width: 52, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center",
+      backgroundColor: focused ? colors.accentDim : "transparent"
+    }}
+  >
+    <Icon name={focused ? on : off} size={22} color={color} />
+  </View>
+);
 
 export const RootNavigator: React.FC = () => {
   // Reference workoutStore to keep it initialized (same behavior as before).
@@ -164,12 +209,12 @@ export const RootNavigator: React.FC = () => {
               tabBarActiveTintColor: colors.accent,
               tabBarInactiveTintColor: colors.textMuted,
               tabBarStyle: {
-                backgroundColor: colors.bg,
+                backgroundColor: "#0c0c13",
                 borderTopColor: colors.line,
                 borderTopWidth: 1,
-                height: 68,
+                height: 72,
                 paddingBottom: 10,
-                paddingTop: 6
+                paddingTop: 8
               },
               tabBarLabelStyle: { fontWeight: "700", fontSize: 11 }
             })}
@@ -180,7 +225,7 @@ export const RootNavigator: React.FC = () => {
               options={{
                 tabBarLabel: "Inicio",
                 headerShown: false,
-                tabBarIcon: ({ color, focused }) => <Icon name={focused ? "home" : "home-outline"} size={23} color={color} />
+                tabBarIcon: ({ color, focused }) => <TabIcon on="home" off="home-outline" color={color} focused={focused} />
               }}
             />
             <Tab.Screen
@@ -189,7 +234,7 @@ export const RootNavigator: React.FC = () => {
               options={{
                 tabBarLabel: "Ejercicios",
                 headerShown: false,
-                tabBarIcon: ({ color, focused }) => <Icon name={focused ? "body" : "body-outline"} size={23} color={color} />
+                tabBarIcon: ({ color, focused }) => <TabIcon on="body" off="body-outline" color={color} focused={focused} />
               }}
             />
             <Tab.Screen
@@ -199,15 +244,19 @@ export const RootNavigator: React.FC = () => {
                 tabBarLabel: "Coach",
                 headerTitle: "Coach AI",
                 tabBarIcon: ({ focused }) => (
-                  <View
-                    style={{
-                      width: 46, height: 46, borderRadius: 23, marginTop: -14,
-                      backgroundColor: colors.accent, alignItems: "center", justifyContent: "center",
-                      borderWidth: 3, borderColor: colors.bg, opacity: focused ? 1 : 0.92
-                    }}
+                  <GradientBox
+                    colors={colors.gradientPrimary}
+                    radius={25}
+                    style={[
+                      {
+                        width: 50, height: 50, marginTop: -16, alignItems: "center", justifyContent: "center",
+                        borderWidth: 3, borderColor: "#0c0c13", opacity: focused ? 1 : 0.94
+                      },
+                      glow(colors.accent)
+                    ]}
                   >
-                    <Icon name="camera" size={22} color="#08080c" />
-                  </View>
+                    <Icon name="camera" size={23} color="#08080c" />
+                  </GradientBox>
                 )
               }}
             />
@@ -217,7 +266,7 @@ export const RootNavigator: React.FC = () => {
               options={{
                 tabBarLabel: "Entrenos",
                 headerTitle: "Entrenos",
-                tabBarIcon: ({ color, focused }) => <Icon name={focused ? "barbell" : "barbell-outline"} size={23} color={color} />
+                tabBarIcon: ({ color, focused }) => <TabIcon on="barbell" off="barbell-outline" color={color} focused={focused} />
               }}
             />
             <Tab.Screen
@@ -226,7 +275,7 @@ export const RootNavigator: React.FC = () => {
               options={{
                 tabBarLabel: "Nutrición",
                 headerTitle: "Nutrición",
-                tabBarIcon: ({ color, focused }) => <Icon name={focused ? "nutrition" : "nutrition-outline"} size={23} color={color} />
+                tabBarIcon: ({ color, focused }) => <TabIcon on="nutrition" off="nutrition-outline" color={color} focused={focused} />
               }}
             />
           </Tab.Navigator>

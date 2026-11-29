@@ -20,10 +20,19 @@ import { useTrainingProfile, routineForDay } from "@/modules/entrenos/personaliz
 import { getExerciseMuscles, viewForMuscles, MUSCLE_LABEL, type MuscleId } from "@/modules/muscles/muscles";
 import { BodyMap } from "@/modules/muscles/BodyMap";
 import { MuscleRecoveryCard } from "@/modules/muscles/MuscleRecoveryCard";
-import { Card, SectionHeader, ProgressRing, PrimaryButton } from "@/components/ui";
+import {
+  Card, SectionHeader, ProgressRing, PrimaryButton, ImageHero, IconBadge, FadeIn, CoverTile
+} from "@/components/ui";
 import { Icon, type IconName } from "@/components/Icon";
+import { CATEGORY_LABEL } from "@/modules/muscles/muscles";
+import { COVERS, HERO_HOME, type CoverKey } from "@/theme/images";
+import { categoryColors, glass } from "@/theme/colors";
 
 const DAY_NAMES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
+const DAY_FULL = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"] as const;
+const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"] as const;
+const WEEK_LABELS = ["L", "M", "X", "J", "V", "S", "D"] as const;
+const CATEGORY_ORDER: CoverKey[] = ["free_weight", "machine", "cable", "calisthenic", "cardio"];
 const STEP_GOAL = 10000;
 const SLEEP_GOAL_H = 8;
 
@@ -59,6 +68,7 @@ export const HomeScreen: React.FC = () => {
   const [sleepH, setSleepH] = useState<number | null>(null);
   const [readiness, setReadiness] = useState<ReadinessResult | null>(null);
   const [streak, setStreak] = useState(0);
+  const [trainedDays, setTrainedDays] = useState<Set<string>>(new Set());
 
   const trainingProfile = useTrainingProfile();
   const todayRoutine: Routine | undefined = React.useMemo(
@@ -88,6 +98,7 @@ export const HomeScreen: React.FC = () => {
            FROM sets ORDER BY d DESC LIMIT 90`, []
         );
         const days = new Set(rows.map((r) => r.d));
+        setTrainedDays(days);
         let n = 0;
         const cur = limaNow();
         if (!days.has(limaISO(cur))) cur.setUTCDate(cur.getUTCDate() - 1); // hoy aún puede no haber entrenado
@@ -119,6 +130,23 @@ export const HomeScreen: React.FC = () => {
 
   const rMeta = readiness ? READINESS_META[readiness.level] : null;
 
+  // Tira de la semana actual (Lun..Dom) con los días entrenados marcados.
+  const week = React.useMemo(() => {
+    const today = limaNow();
+    const offset = (today.getUTCDay() + 6) % 7; // 0 = lunes
+    return WEEK_LABELS.map((label, i) => {
+      const d = new Date(today);
+      d.setUTCDate(d.getUTCDate() - offset + i);
+      const iso = limaISO(d);
+      return { label, iso, num: d.getUTCDate(), done: trainedDays.has(iso), isToday: i === offset };
+    });
+  }, [trainedDays]);
+
+  const dateLine = (() => {
+    const t = limaNow();
+    return `${DAY_FULL[t.getUTCDay()]} ${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
+  })();
+
   return (
     <ScrollView
       style={styles.screen}
@@ -126,90 +154,136 @@ export const HomeScreen: React.FC = () => {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} tintColor={colors.accent} />}
     >
       {/* Cabecera */}
-      <View style={styles.headerRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.greeting}>{greeting()}</Text>
-          <Text style={styles.display}>Tu día</Text>
-        </View>
-        {streak > 0 && (
-          <View style={styles.streak}>
-            <Icon name="flame" size={16} color={colors.accent} />
-            <Text style={styles.streakText}>{streak} {streak === 1 ? "día" : "días"}</Text>
-          </View>
-        )}
-        <Pressable onPress={() => navigation.navigate("More")} style={styles.menuBtn} hitSlop={8}>
-          <Icon name="ellipsis-horizontal" size={20} color={colors.bright} />
-        </Pressable>
-      </View>
-
-      {/* Rutina de hoy */}
-      {todayRoutine && (
-        <Card style={styles.routineCard} elevated>
+      <FadeIn>
+        <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.overline}>HOY TOCA · {limaDayName().toUpperCase()}</Text>
-            <Text style={styles.routineName}>{todayRoutine.name}</Text>
-            <Text style={styles.routineMeta}>
-              {todayRoutine.focus} · {estimateRoutineMinutes(todayRoutine)} min · {todayRoutine.blocks.length} ejercicios · {todayRoutine.difficulty}
-            </Text>
-            {routineMuscles.length > 0 && (
-              <Text style={styles.routineMuscles} numberOfLines={2}>
-                {routineMuscles.map((m) => MUSCLE_LABEL[m]).join(" · ")}
-              </Text>
-            )}
+            <Text style={styles.greeting}>{greeting()} · {dateLine}</Text>
+            <Text style={styles.display}>Tu día</Text>
+          </View>
+          {streak > 0 && (
+            <View style={styles.streak}>
+              <Icon name="flame" size={16} color={colors.accent} />
+              <Text style={styles.streakText}>{streak} {streak === 1 ? "día" : "días"}</Text>
+            </View>
+          )}
+          <Pressable onPress={() => navigation.navigate("More")} style={styles.menuBtn} hitSlop={8}>
+            <Icon name="ellipsis-horizontal" size={20} color={colors.bright} />
+          </Pressable>
+        </View>
+
+        {/* Semana */}
+        <View style={styles.weekRow}>
+          {week.map((w) => (
+            <View key={w.iso} style={[styles.weekDay, w.isToday && styles.weekDayToday]}>
+              <Text style={[styles.weekLabel, w.isToday && { color: colors.accent }]}>{w.label}</Text>
+              <View style={[styles.weekDot, w.done && styles.weekDotDone, !w.done && w.isToday && styles.weekDotToday]}>
+                {w.done
+                  ? <Icon name="checkmark" size={13} color="#08080c" />
+                  : <Text style={[styles.weekNum, w.isToday && { color: colors.bright }]}>{w.num}</Text>}
+              </View>
+            </View>
+          ))}
+        </View>
+      </FadeIn>
+
+      {/* Rutina de hoy (tarjeta con imagen) */}
+      {todayRoutine && (
+        <FadeIn delay={80} style={{ marginTop: spacing.lg }}>
+          <ImageHero source={HERO_HOME} height={250}>
+            <View style={styles.heroRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.overline}>HOY TOCA · {limaDayName().toUpperCase()}</Text>
+                <Text style={styles.routineName}>{todayRoutine.name}</Text>
+                <Text style={styles.routineMeta}>
+                  {todayRoutine.focus} · {estimateRoutineMinutes(todayRoutine)} min · {todayRoutine.blocks.length} ejercicios
+                </Text>
+                {routineMuscles.length > 0 && (
+                  <Text style={styles.routineMuscles} numberOfLines={2}>
+                    {routineMuscles.map((m) => MUSCLE_LABEL[m]).join(" · ")}
+                  </Text>
+                )}
+              </View>
+              <View style={styles.heroBody}>
+                <BodyMap view={viewForMuscles(routineMuscles)} width={64} primary={routineMuscles} />
+              </View>
+            </View>
             <View style={styles.routineBtns}>
               <PrimaryButton label="Empezar" icon="play" onPress={startRoutineWithCoach} style={{ flex: 1, paddingVertical: 11 }} />
               <PrimaryButton label="Ver" variant="ghost" onPress={() => navigation.navigate("Workouts")} style={{ paddingVertical: 11 }} />
             </View>
-          </View>
-          <BodyMap view={viewForMuscles(routineMuscles)} width={92} primary={routineMuscles} />
-        </Card>
+          </ImageHero>
+        </FadeIn>
       )}
 
       {/* Anillos */}
-      <SectionHeader title="Hoy en números" />
-      <Card style={styles.rings}>
-        <RingItem label="Calorías" value={`${Math.round(kcal)}`} sub={`/ ${Math.round(targetKcal)}`}
-          progress={kcal / targetKcal} gradient={colors.gradientPrimary} />
-        <RingItem label="Proteína" value={`${Math.round(protein)}g`} sub={`/ ${Math.round(targetProtein)}g`}
-          progress={protein / targetProtein} gradient={["#ef4444", "#f97316"]} />
-        <RingItem label="Pasos" value={steps === null ? "—" : steps.toLocaleString("es-PE")} sub={`/ ${STEP_GOAL / 1000}k`}
-          progress={(steps ?? 0) / STEP_GOAL} gradient={["#06b6d4", "#3b82f6"]} />
-        <RingItem label="Sueño" value={sleepH === null ? "—" : `${sleepH.toFixed(1)}h`} sub={`/ ${SLEEP_GOAL_H}h`}
-          progress={(sleepH ?? 0) / SLEEP_GOAL_H} gradient={["#a855f7", "#6366f1"]} />
-      </Card>
+      <FadeIn delay={160}>
+        <SectionHeader title="Hoy en números" />
+        <Card style={styles.rings} elevated>
+          <RingItem label="Calorías" value={`${Math.round(kcal)}`} sub={`/ ${Math.round(targetKcal)}`}
+            progress={kcal / targetKcal} gradient={colors.gradientPrimary} />
+          <RingItem label="Proteína" value={`${Math.round(protein)}g`} sub={`/ ${Math.round(targetProtein)}g`}
+            progress={protein / targetProtein} gradient={["#ef4444", "#f97316"]} />
+          <RingItem label="Pasos" value={steps === null ? "—" : steps.toLocaleString("es-PE")} sub={`/ ${STEP_GOAL / 1000}k`}
+            progress={(steps ?? 0) / STEP_GOAL} gradient={["#06b6d4", "#3b82f6"]} />
+          <RingItem label="Sueño" value={sleepH === null ? "—" : `${sleepH.toFixed(1)}h`} sub={`/ ${SLEEP_GOAL_H}h`}
+            progress={(sleepH ?? 0) / SLEEP_GOAL_H} gradient={["#a855f7", "#6366f1"]} />
+        </Card>
+      </FadeIn>
 
       {/* Readiness */}
-      <Pressable onPress={() => navigation.navigate("Readiness")}>
-        <Card style={styles.readinessCard}>
-          <ProgressRing
-            size={64} stroke={7}
-            progress={(readiness?.totalScore ?? 0) / 100}
-            gradient={[rMeta?.color ?? colors.dim, rMeta?.color ?? colors.dim]}
-            label={readiness ? `${Math.round(readiness.totalScore)}` : "—"}
-          />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.overline}>READINESS</Text>
-            <Text style={[styles.readinessLevel, rMeta && { color: rMeta.color }]}>
-              {rMeta?.label ?? "Sin datos aún"}
-            </Text>
-            {readiness && <Text style={styles.readinessText} numberOfLines={2}>{readiness.recommendation}</Text>}
-          </View>
-          <Icon name="chevron-forward" size={18} color={colors.textDim} />
-        </Card>
-      </Pressable>
+      <FadeIn delay={220}>
+        <Pressable onPress={() => navigation.navigate("Readiness")}>
+          <Card style={styles.readinessCard}>
+            <ProgressRing
+              size={64} stroke={7}
+              progress={(readiness?.totalScore ?? 0) / 100}
+              gradient={[rMeta?.color ?? colors.dim, rMeta?.color ?? colors.dim]}
+              label={readiness ? `${Math.round(readiness.totalScore)}` : "—"}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.overline}>READINESS</Text>
+              <Text style={[styles.readinessLevel, rMeta && { color: rMeta.color }]}>
+                {rMeta?.label ?? "Sin datos aún"}
+              </Text>
+              {readiness && <Text style={styles.readinessText} numberOfLines={2}>{readiness.recommendation}</Text>}
+            </View>
+            <Icon name="chevron-forward" size={18} color={colors.textDim} />
+          </Card>
+        </Pressable>
+      </FadeIn>
+
+      {/* Explora por tipo (carrusel con imágenes) */}
+      <FadeIn delay={280}>
+        <SectionHeader title="Explora por tipo" action="Ver todos" onAction={() => navigation.navigate("Library")} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
+          {CATEGORY_ORDER.map((c) => (
+            <CoverTile
+              key={c}
+              source={COVERS[c]}
+              label={CATEGORY_LABEL[c]}
+              color={categoryColors[c].main}
+              onPress={() => navigation.navigate("Library", { category: c, nonce: Date.now() })}
+            />
+          ))}
+        </ScrollView>
+      </FadeIn>
 
       {/* Recuperación muscular */}
-      <SectionHeader title="Tu cuerpo" action="Ver ejercicios" onAction={() => navigation.navigate("Library")} />
-      <MuscleRecoveryCard />
+      <FadeIn delay={340}>
+        <SectionHeader title="Tu cuerpo" action="Ver ejercicios" onAction={() => navigation.navigate("Library")} />
+        <MuscleRecoveryCard />
+      </FadeIn>
 
       {/* Accesos rápidos */}
-      <SectionHeader title="Accesos rápidos" />
-      <View style={styles.grid}>
-        <Shortcut icon="flag-outline" label="Mi plan" onPress={() => navigation.navigate("Plan")} />
-        <Shortcut icon="heart-outline" label="Salud" onPress={() => navigation.navigate("Health")} />
-        <Shortcut icon="calendar-outline" label="Calendario" onPress={() => navigation.navigate("Calendar")} />
-        <Shortcut icon="bulb-outline" label="Consejos" onPress={() => navigation.navigate("Recommendations")} />
-      </View>
+      <FadeIn delay={400}>
+        <SectionHeader title="Accesos rápidos" />
+        <View style={styles.grid}>
+          <Shortcut icon="flag-outline" color="#ff6b35" label="Mi plan" onPress={() => navigation.navigate("Plan")} />
+          <Shortcut icon="heart-outline" color="#ef4444" label="Salud" onPress={() => navigation.navigate("Health")} />
+          <Shortcut icon="calendar-outline" color="#3b82f6" label="Calendario" onPress={() => navigation.navigate("Calendar")} />
+          <Shortcut icon="bulb-outline" color="#facc15" label="Consejos" onPress={() => navigation.navigate("Recommendations")} />
+        </View>
+      </FadeIn>
     </ScrollView>
   );
 };
@@ -226,9 +300,9 @@ const RingItem: React.FC<{
   </View>
 );
 
-const Shortcut: React.FC<{ icon: IconName; label: string; onPress: () => void }> = ({ icon, label, onPress }) => (
-  <Pressable onPress={onPress} style={({ pressed }) => [styles.shortcut, pressed && { opacity: 0.8 }]}>
-    <View style={styles.shortcutIcon}><Icon name={icon} size={22} color={colors.accent} /></View>
+const Shortcut: React.FC<{ icon: IconName; label: string; color: string; onPress: () => void }> = ({ icon, label, color, onPress }) => (
+  <Pressable onPress={onPress} style={({ pressed }) => [styles.shortcut, pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] }]}>
+    <IconBadge icon={icon} color={color} size={42} />
     <Text style={styles.shortcutLabel}>{label}</Text>
   </Pressable>
 );
@@ -249,11 +323,30 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.line
   },
   overline: { ...type.overline, color: colors.accent },
-  routineCard: { flexDirection: "row", gap: spacing.md, alignItems: "center", marginTop: spacing.lg },
+  weekRow: { flexDirection: "row", justifyContent: "space-between", marginTop: spacing.lg },
+  weekDay: {
+    alignItems: "center", gap: 6, paddingVertical: 8, width: "13%",
+    borderRadius: radius.lg, borderWidth: 1, borderColor: "transparent"
+  },
+  weekDayToday: { backgroundColor: colors.accentDim, borderColor: colors.accent + "55" },
+  weekLabel: { color: colors.textDim, fontSize: 11, fontWeight: "800" },
+  weekDot: {
+    width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center",
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line
+  },
+  weekDotDone: { backgroundColor: colors.accent, borderColor: colors.accent },
+  weekDotToday: { borderColor: colors.accent },
+  weekNum: { color: colors.textMuted, fontSize: 11, fontWeight: "700" },
+  heroRow: { flexDirection: "row", alignItems: "flex-end", gap: spacing.md },
+  heroBody: {
+    backgroundColor: glass.bg, borderColor: glass.border, borderWidth: 1,
+    borderRadius: radius.lg, padding: spacing.sm, alignItems: "center"
+  },
   routineName: { ...type.title, color: colors.bright, marginTop: 4 },
-  routineMeta: { color: colors.textMuted, fontSize: 12, marginTop: 4 },
-  routineMuscles: { color: colors.text, fontSize: 12, marginTop: 6 },
+  routineMeta: { color: colors.text, fontSize: 12, marginTop: 4 },
+  routineMuscles: { color: colors.textMuted, fontSize: 12, marginTop: 4 },
   routineBtns: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
+  tiles: { gap: spacing.sm, paddingRight: spacing.lg },
   rings: { flexDirection: "row", justifyContent: "space-between" },
   ringItem: { alignItems: "center", width: "24%" },
   ringValue: { color: colors.bright, fontWeight: "800", fontSize: 14, marginTop: 8 },
@@ -267,10 +360,6 @@ const styles = StyleSheet.create({
     width: "48.5%", flexDirection: "row", alignItems: "center", gap: spacing.md,
     backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.md,
     borderWidth: 1, borderColor: colors.line
-  },
-  shortcutIcon: {
-    width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.accentDim,
-    alignItems: "center", justifyContent: "center"
   },
   shortcutLabel: { color: colors.bright, fontWeight: "700", fontSize: 14 }
 });

@@ -15,7 +15,8 @@ import {
   MUSCLE_LABEL, CATEGORY_LABEL
 } from "@/modules/muscles/muscles";
 import { openDatabase, queryAsync } from "@/modules/persistence/db";
-import { Card, Chip, PrimaryButton, SectionHeader } from "@/components/ui";
+import { Card, Chip, PrimaryButton, SectionHeader, ImageHero } from "@/components/ui";
+import { COVERS } from "@/theme/images";
 import { Icon } from "@/components/Icon";
 import { CATEGORY_ICON, LEVEL_COLOR } from "./ExerciseLibraryScreen";
 import { PoseAnimator, partsForMuscles } from "./movement/PoseAnimator";
@@ -82,11 +83,13 @@ export const ExerciseDetailScreen: React.FC = () => {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{ex.name}</Text>
-      <View style={styles.chipsRow}>
-        <Chip label={CATEGORY_LABEL[ex.category]} icon={CATEGORY_ICON[ex.category]} />
-        <Chip label={level} color={LEVEL_COLOR[level]} active />
-      </View>
+      <ImageHero source={COVERS[ex.category]} height={190}>
+        <Text style={styles.title}>{ex.name}</Text>
+        <View style={styles.chipsRow}>
+          <Chip label={CATEGORY_LABEL[ex.category]} icon={CATEGORY_ICON[ex.category]} />
+          <Chip label={level} color={LEVEL_COLOR[level]} active />
+        </View>
+      </ImageHero>
 
       <Card style={{ marginTop: spacing.lg, alignItems: "center" }} elevated>
         <BodyViewToggle view={view} onChange={setView} />

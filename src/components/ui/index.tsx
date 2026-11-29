@@ -3,9 +3,12 @@
  *   Card, SectionHeader, Chip, PrimaryButton, ProgressRing
  */
 import React from "react";
-import { View, Text, Pressable, StyleSheet, type ViewStyle, type StyleProp } from "react-native";
-import { Canvas, Group, Path, Skia, LinearGradient, vec } from "@shopify/react-native-skia";
-import { colors, radius, spacing, type, shadow } from "@/theme/colors";
+import {
+  View, Text, Pressable, StyleSheet, Animated, ImageBackground,
+  type ViewStyle, type StyleProp, type ImageSourcePropType
+} from "react-native";
+import { Canvas, Group, Path, Rect, Skia, LinearGradient, vec } from "@shopify/react-native-skia";
+import { colors, radius, spacing, type, shadow, overlay, glow } from "@/theme/colors";
 import { Icon, type IconName } from "@/components/Icon";
 
 // ---------------------------------------------------------------------------
@@ -77,14 +80,165 @@ export const PrimaryButton: React.FC<{
       onPress={onPress}
       style={({ pressed }) => [
         styles.btn,
-        solid ? { backgroundColor: colors.accent } : { borderWidth: 1, borderColor: colors.accent },
-        pressed && { opacity: 0.85 },
+        solid
+          ? [{ overflow: "hidden" as const }, glow(colors.accent)]
+          : { borderWidth: 1, borderColor: colors.accent },
+        pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
         style
       ]}
     >
+      {solid && <GradientFill colors={colors.gradientPrimary} start={[0, 0]} end={[1, 1]} />}
       {icon && <Icon name={icon} size={18} color={solid ? "#08080c" : colors.accent} />}
       <Text style={[styles.btnText, { color: solid ? "#08080c" : colors.accent }]}>{label}</Text>
     </Pressable>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Rediseño v0.8: degradados (Skia, sin dependencias nuevas), portadas con
+// imagen, insignias de icono y animación de entrada.
+// ---------------------------------------------------------------------------
+
+/** Relleno degradado que ocupa todo el contenedor padre (posición absoluta). */
+export const GradientFill: React.FC<{
+  colors: string[];
+  start?: [number, number];   // 0..1 relativo al tamaño
+  end?: [number, number];
+}> = ({ colors: cols, start = [0, 0], end = [1, 1] }) => {
+  const [size, setSize] = React.useState({ w: 0, h: 0 });
+  return (
+    <View
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+      onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+    >
+      {size.w > 0 && size.h > 0 && (
+        <Canvas style={{ width: size.w, height: size.h }}>
+          <Rect x={0} y={0} width={size.w} height={size.h}>
+            <LinearGradient
+              start={vec(start[0] * size.w, start[1] * size.h)}
+              end={vec(end[0] * size.w, end[1] * size.h)}
+              colors={cols}
+            />
+          </Rect>
+        </Canvas>
+      )}
+    </View>
+  );
+};
+
+/** Caja con fondo degradado. */
+export const GradientBox: React.FC<{
+  colors: string[];
+  start?: [number, number];
+  end?: [number, number];
+  radius?: number;
+  style?: StyleProp<ViewStyle>;
+  children?: React.ReactNode;
+}> = ({ colors: cols, start, end, radius: r = radius.lg, style, children }) => (
+  <View style={[{ overflow: "hidden", borderRadius: r }, style]}>
+    <GradientFill colors={cols} start={start} end={end} />
+    {children}
+  </View>
+);
+
+/** Tarjeta con imagen de fondo + degradado oscuro abajo para que el texto se lea. */
+export const ImageHero: React.FC<{
+  source: ImageSourcePropType;
+  height?: number;
+  radius?: number;
+  onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
+  children?: React.ReactNode;
+}> = ({ source, height = 180, radius: r = radius.xl, onPress, style, children }) => {
+  const body = (
+    <ImageBackground
+      source={source}
+      resizeMode="cover"
+      style={[{ height, justifyContent: "flex-end" }, style]}
+      imageStyle={{ borderRadius: r }}
+    >
+      <GradientFill colors={overlay.bottom} start={[0, 0]} end={[0, 1]} />
+      <View style={{ padding: spacing.lg }}>{children}</View>
+    </ImageBackground>
+  );
+  const wrap = { borderRadius: r, overflow: "hidden" as const, borderWidth: 1, borderColor: colors.line };
+  if (!onPress) return <View style={wrap}>{body}</View>;
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [wrap, pressed && { opacity: 0.88, transform: [{ scale: 0.99 }] }]}>
+      {body}
+    </Pressable>
+  );
+};
+
+/** Cuadrado con icono tintado (accesos rápidos, menú "Más"). */
+export const IconBadge: React.FC<{
+  icon: IconName;
+  color?: string;
+  size?: number;
+}> = ({ icon, color = colors.accent, size = 40 }) => (
+  <View
+    style={{
+      width: size, height: size, borderRadius: size * 0.3,
+      backgroundColor: color + "26", borderWidth: 1, borderColor: color + "40",
+      alignItems: "center", justifyContent: "center"
+    }}
+  >
+    <Icon name={icon} size={size * 0.5} color={color} />
+  </View>
+);
+
+/** Mosaico con portada (carrusel "Explora por tipo", filtros de la biblioteca). */
+export const CoverTile: React.FC<{
+  source: ImageSourcePropType;
+  label: string;
+  sublabel?: string;
+  color?: string;
+  active?: boolean;
+  width?: number;
+  height?: number;
+  onPress?: () => void;
+}> = ({ source, label, sublabel, color = colors.accent, active, width = 132, height = 92, onPress }) => (
+  <Pressable
+    onPress={onPress}
+    style={({ pressed }) => [
+      {
+        width, height, borderRadius: radius.lg, overflow: "hidden",
+        borderWidth: active ? 2 : 1, borderColor: active ? color : colors.line
+      },
+      active && glow(color),
+      pressed && { opacity: 0.85, transform: [{ scale: 0.97 }] }
+    ]}
+  >
+    <ImageBackground source={source} resizeMode="cover" style={{ flex: 1, justifyContent: "flex-end" }}>
+      <GradientFill colors={overlay.bottom} start={[0, 0]} end={[0, 1]} />
+      <View style={{ padding: spacing.sm + 2 }}>
+        <Text style={{ color: colors.bright, fontWeight: "800", fontSize: 14 }} numberOfLines={1}>{label}</Text>
+        {sublabel ? <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: "600" }} numberOfLines={1}>{sublabel}</Text> : null}
+      </View>
+    </ImageBackground>
+  </Pressable>
+);
+
+/** Aparece con fade + subida suave. `delay` en ms para escalonar bloques. */
+export const FadeIn: React.FC<{
+  delay?: number;
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}> = ({ delay = 0, style, children }) => {
+  const v = React.useRef(new Animated.Value(0)).current;
+  React.useEffect(() => {
+    Animated.timing(v, { toValue: 1, duration: 420, delay, useNativeDriver: true }).start();
+  }, [v, delay]);
+  return (
+    <Animated.View
+      style={[
+        style,
+        { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }
+      ]}
+    >
+      {children}
+    </Animated.View>
   );
 };
 

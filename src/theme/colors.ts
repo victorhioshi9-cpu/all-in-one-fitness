@@ -103,3 +103,37 @@ export const theme = {
   radius,
   isDark: true
 } as const;
+
+// ---------------------------------------------------------------------------
+// Rediseño v0.8 - tokens visuales nuevos (aditivos: nada de lo anterior cambia)
+// ---------------------------------------------------------------------------
+
+/** Color + degradado por tipo de ejercicio (portadas, chips, miniaturas). */
+export const categoryColors = {
+  free_weight: { main: "#ff6b35", gradient: ["#ff6b35", "#ff9558"] as [string, string] },
+  machine: { main: "#3b82f6", gradient: ["#3b82f6", "#06b6d4"] as [string, string] },
+  cable: { main: "#a855f7", gradient: ["#a855f7", "#6366f1"] as [string, string] },
+  calisthenic: { main: "#22c55e", gradient: ["#22c55e", "#a3e635"] as [string, string] },
+  cardio: { main: "#ef4444", gradient: ["#ef4444", "#ec4899"] as [string, string] }
+} as const;
+
+/** Degradados para capas oscuras encima de fotos/portadas (legibilidad del texto). */
+export const overlay = {
+  bottom: ["#08080c00", "#08080cb3", "#08080cf2"] as string[],
+  soft: ["#08080c00", "#08080c99"] as string[]
+};
+
+/** Tonos "glass" para paneles translúcidos sobre imágenes. */
+export const glass = {
+  bg: "rgba(14,14,22,0.62)",
+  border: "rgba(255,255,255,0.12)"
+} as const;
+
+/** Sombra con brillo de color (botones principales / elemento activo). */
+export const glow = (color: string) => ({
+  shadowColor: color,
+  shadowOpacity: 0.45,
+  shadowRadius: 14,
+  shadowOffset: { width: 0, height: 6 },
+  elevation: 8
+});
