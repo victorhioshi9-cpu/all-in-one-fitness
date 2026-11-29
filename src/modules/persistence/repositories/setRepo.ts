@@ -43,6 +43,10 @@ export async function persistSet(input: {
   rpe?: number;
   tempoSec?: { eccentric: number; concentric: number };
   poseSummary?: any;
+  /** Volumen efectivo (kg). Si no se indica = peso × reps. Útil en ejercicios con peso corporal. */
+  volumeKg?: number;
+  /** Descanso (s) tomado DESPUÉS de esta serie, si ya se conoce. */
+  restSec?: number;
 }): Promise<PersistedSet> {
   const db = await openDatabase();
   const id = uid();
@@ -50,7 +54,7 @@ export async function persistSet(input: {
   const tempoJson = input.tempoSec ? JSON.stringify(input.tempoSec) : null;
   const poseJson = input.poseSummary ? JSON.stringify(input.poseSummary) : null;
   const est1rm = estimate1RM(input.weightKg, input.reps);
-  const volume = input.weightKg * input.reps;
+  const volume = input.volumeKg ?? input.weightKg * input.reps;
 
   await execAsync(
     db,
@@ -58,11 +62,11 @@ export async function persistSet(input: {
       (id, workout_id, exercise_id, set_index, weight_kg, reps, partial_reps,
        rpe, tempo_sec, rest_sec, est_1rm_kg, volume_kg, pose_summary, video_path,
        created_at, updated_at, synced_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL, ?, ?, NULL)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, NULL)`,
     [
       id, input.workoutId, input.exerciseId, input.setIndex,
       input.weightKg, input.reps, input.partialReps ?? 0,
-      input.rpe ?? null, tempoJson,
+      input.rpe ?? null, tempoJson, input.restSec ?? null,
       est1rm, volume, poseJson,
       now, now
     ]

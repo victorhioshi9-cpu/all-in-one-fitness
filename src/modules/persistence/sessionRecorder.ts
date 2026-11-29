@@ -136,7 +136,7 @@ export async function recordSet(input: {
   const saved = await persistSet({
     workoutId, exerciseId: preset.id, setIndex,
     weightKg: input.weightKg, reps: input.reps, partialReps: input.partialReps ?? 0,
-    tempoSec: input.tempoSec
+    tempoSec: input.tempoSec, volumeKg: volume
   });
 
   const est1rm = estimate1RM(input.weightKg, input.reps);

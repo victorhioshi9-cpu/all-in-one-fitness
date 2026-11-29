@@ -2,7 +2,7 @@ export default ({ config }) => ({
   ...config,
   name: "All-in-One Fitness",
   slug: "all-in-one-fitness",
-  version: "0.8.1",
+  version: "0.3.0",
   orientation: "portrait",
   icon: "./assets/icon.png",
   scheme: "aiofitness",
@@ -10,8 +10,8 @@ export default ({ config }) => ({
   newArchEnabled: true,
   android: {
     package: "com.aiofitness.coach",
-    versionCode: 9, // súbelo en +1 en CADA build que quieras instalar como actualización
-    versionName: "0.8.1",
+    versionCode: 3,
+    versionName: "0.3.0",
     permissions: [
       "android.permission.CAMERA",
       "android.permission.RECORD_AUDIO",
@@ -49,6 +49,15 @@ export default ({ config }) => ({
       }
     ],
     "expo-file-system",
+    [
+      // Comandos de voz del coach (v0.8). Requiere: npm install expo-speech-recognition@sdk-51
+      "expo-speech-recognition",
+      {
+        microphonePermission: "Permite usar el micrófono para controlar el contador con tu voz durante el entreno.",
+        speechRecognitionPermission: "Permite el reconocimiento de voz para los comandos (inicia, detente, descanso…).",
+        androidSpeechServicePackages: ["com.google.android.googlequicksearchbox"]
+      }
+    ],
     [
       "react-native-health-connect",
       {

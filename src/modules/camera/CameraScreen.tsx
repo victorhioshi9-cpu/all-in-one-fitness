@@ -11,21 +11,24 @@
  *   - Categorías collapsables (tap header para mostrar/ocultar ejercicios).
  *   - Catálogo ampliado a 41 ejercicios.
  */
-import { audioCoach } from "@/modules/audioCoach/audioCoach";
-import { voiceCoach } from "@/modules/audioCoach/voiceCoach";
 import React, { useState, useRef, useMemo, useEffect } from "react";
 import {
   View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions,
-  ActivityIndicator, Linking, Alert, TextInput, Keyboard, AppState, Switch, Vibration, ImageBackground
+  ActivityIndicator, Linking, Alert, TextInput, Keyboard, AppState, Switch, Vibration
 } from "react-native";
 import { Camera, useCameraPermission, useCameraDevice } from "react-native-vision-camera";
 import { useIsFocused, useRoute } from "@react-navigation/native";
 import { useKeepAwake } from "expo-keep-awake";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { recordSet, setRestForSet } from "@/modules/persistence/sessionRecorder";
+import { audioCoach, isVoiceAvailable } from "@/modules/audioCoach/audioCoach";
+import * as cues from "@/modules/audioCoach/coachCues";
+import { Icon } from "@/components/Icon";
+import { useVoiceControl, isVoiceControlAvailable } from "@/modules/voice/useVoiceControl";
+import { OwnSpeechFilter, describeCommand, type ParsedCommand } from "@/modules/voice/voiceCommands";
 
 import { EXERCISE_PRESETS, type ExercisePreset } from "@/modules/biomechanics/exercisePresets";
-import { colors, spacing, radius, glow } from "@/theme/colors";
-import { GradientFill } from "@/components/ui";
-import { COVERS } from "@/theme/images";
+import { colors, spacing, radius } from "@/theme/colors";
 import { usePoseDetection } from "./hooks/usePoseDetection";
 import { LiveFormEngine, EMPTY_SNAPSHOT, type LiveSnapshot } from "@/modules/biomechanics/liveFormEngine";
 import { FormGuideBox } from "./FormGuideBox";
@@ -157,8 +160,42 @@ export const CameraScreen: React.FC = () => {
   const [resting, setResting] = useState(false);
   const [restLeft, setRestLeft] = useState(0);
   const [setNumber, setSetNumber] = useState(1);
+
+  // --- v0.7: voz del coach + guardado de cada serie en SQLite ---
   const [voiceOn, setVoiceOn] = useState(true);
-  const armedSpoken = useRef(false);
+  const [prBanner, setPrBanner] = useState<string | null>(null);
+  const throttler = useRef(new cues.CueThrottler()).current;
+  const lastSetIdRef = useRef<string | null>(null);
+  const recordedRef = useRef(false);        // la serie en curso ya se guardó
+  const restStartRef = useRef(0);
+  const restTotalRef = useRef(0);
+  const prevCountRef = useRef(0);
+  const readySpokenRef = useRef(false);
+  // --- v0.8: comandos de voz, pausa real y cuenta regresiva de preparación ---
+  const [paused, setPaused] = useState(false);
+  const [heard, setHeard] = useState<string | null>(null);
+  const ownSpeech = useRef(new OwnSpeechFilter()).current;      // evita que el coach se obedezca a sí mismo
+  const prepTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const heardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showHeard = (text: string, ms = 2200) => {
+    setHeard(text);
+    if (heardTimer.current) clearTimeout(heardTimer.current);
+    heardTimer.current = setTimeout(() => setHeard(null), ms);
+  };
+  const say = (text: string, urgent = false) => {
+    if (!voiceOn) return;
+    ownSpeech.note(text, Date.now());
+    audioCoach.speak(text, urgent);
+  };
+  useEffect(() => {
+    AsyncStorage.getItem("aio_voice_enabled").then((v) => { if (v === "0") setVoiceOn(false); }).catch(() => {});
+  }, []);
+  const toggleVoice = () => {
+    const next = !voiceOn;
+    setVoiceOn(next);
+    AsyncStorage.setItem("aio_voice_enabled", next ? "1" : "0").catch(() => {});
+    if (!next) audioCoach.stop();
+  };
   const engineRef = useRef<LiveFormEngine | null>(null);
   const [live, setLive] = useState<LiveSnapshot>(EMPTY_SNAPSHOT);
   const [searchQuery, setSearchQuery] = useState("");
@@ -218,17 +255,17 @@ export const CameraScreen: React.FC = () => {
   // Si se activa y la app crashea, sabremos que el problema es el plugin nativo.
   // --- Pose detection con Google ML Kit ---
   // Hook se llama SIEMPRE (reglas de hooks). El parámetro 'active' controla.
-  const { pose, fps, frameProcessor, isAvailable: poseAvailable } = usePoseDetection(mode === "tracking" && isFocused && appActive && !resting);
+  const { pose, fps, frameProcessor, isAvailable: poseAvailable } = usePoseDetection(mode === "tracking" && isFocused && appActive && !resting && !paused);
 
   // --- Motor en vivo: cuenta reps del EJERCICIO SELECCIONADO + evalúa la técnica ---
   // (reemplaza la heurística anterior de altura de cadera, que era igual para todos
   // los ejercicios y no servía para curl, press, remo, etc.)
   useEffect(() => {
-    if (mode !== "tracking" || !engineRef.current || resting) return;
+    if (mode !== "tracking" || !engineRef.current || resting || paused) return;
     const snap = engineRef.current.update(pose && pose._hasData ? (pose as any) : null, Date.now());
     setCount(snap.count);
     setLive(snap);
-  }, [pose, mode, resting]);
+  }, [pose, mode, resting, paused]);
 
   const adjustCount = (delta: number) => {
     const next = Math.max(0, count + delta);
@@ -240,45 +277,55 @@ export const CameraScreen: React.FC = () => {
     engineRef.current?.reset();
     setCount(0);
     setLive(EMPTY_SNAPSHOT);
+    recordedRef.current = false;
+    prevCountRef.current = 0;
+    readySpokenRef.current = false;
+    throttler.reset();
+  };
+
+  /** Guarda en SQLite la serie en curso (una sola vez por serie). */
+  const flushSet = async () => {
+    if (recordedRef.current || count <= 0 || !live.supportsReps) return;
+    recordedRef.current = true;
+    const exerciseId = preset.id, reps = count, partial = live.partialCount;
+    const extra = useExtraWeight ? weight : 0;
+    try {
+      const saved = await recordSet({ exerciseId, weightKg: extra, reps, partialReps: partial });
+      lastSetIdRef.current = saved?.setId ?? null;
+      if (saved?.isPR) {
+        setPrBanner(`🏆 ¡Récord! 1RM ≈ ${Math.round(saved.est1rm)} kg`);
+        say(cues.prCue);
+        setTimeout(() => setPrBanner(null), 4500);
+      }
+    } catch (err) {
+      console.warn("[Camera] no se pudo guardar la serie:", err);
+      recordedRef.current = false;
+    }
   };
 
   const goalReached = live.supportsReps && targetReps > 0 && count >= targetReps;
   const restSeconds = recommendRestSeconds(goal, isCompound(preset), live.partialCount >= 2);
 
-  // --- Coach de voz ---
-  useEffect(() => { audioCoach.loadPreference().then(setVoiceOn); }, []);
-  const toggleVoice = () => { const v = !voiceOn; setVoiceOn(v); audioCoach.setEnabled(v); if (v) audioCoach.speak("Voz activada", true); };
-
-  // Repeticiones
-  useEffect(() => {
-    if (mode !== "tracking" || resting) return;
-    if (count > 0) voiceCoach.count(count, targetReps);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count]);
-  // Técnica / reps no contadas
-  useEffect(() => {
-    if (mode !== "tracking" || resting) return;
-    if (live.message) voiceCoach.fault(live.message);
-  }, [live.message, mode, resting]);
-  // Posición inicial lista (una vez por serie)
-  useEffect(() => {
-    if (resting || mode !== "tracking") return;
-    if (live.armed && !armedSpoken.current && count === 0) { armedSpoken.current = true; voiceCoach.ready(); }
-    if (!live.armed && count === 0) armedSpoken.current = false;
-  }, [live.armed, count, resting, mode]);
-
   const startRest = () => {
+    flushSet();
+    restStartRef.current = Date.now();
+    restTotalRef.current = restSeconds;
     setRestLeft(restSeconds);
     setResting(true);
+    say(goalReached ? cues.setCompleteCue(count, restSeconds) : cues.restStartCue(restSeconds), true);
   };
 
   const endRest = () => {
+    // Descanso REAL tomado (se guarda en la serie anterior para tu historial)
+    if (lastSetIdRef.current && restStartRef.current > 0) {
+      setRestForSet(lastSetIdRef.current, (Date.now() - restStartRef.current) / 1000).catch(() => {});
+    }
+    lastSetIdRef.current = null;
+    restStartRef.current = 0;
+    say(cues.restEndCue(setNumber + 1), true);
     setResting(false);
     setSetNumber((n) => n + 1);
     newSet();           // reset() desarma el motor: hay que volver a la posición inicial
-    voiceCoach.resetSet();
-    armedSpoken.current = false;
-    voiceCoach.restEnd(setNumber + 1);
     Vibration.vibrate([0, 250, 120, 250]);
   };
 
@@ -291,12 +338,129 @@ export const CameraScreen: React.FC = () => {
   // Cuenta atrás del descanso.
   useEffect(() => {
     if (!resting) return;
+    if (paused) return;                         // "detente" congela también el descanso
     if (restLeft <= 0) { endRest(); return; }
-    voiceCoach.restTick(restLeft);
+    const tick = cues.restTickCue(restLeft, restTotalRef.current);
+    if (tick) say(tick, true);
     const t = setTimeout(() => setRestLeft((n) => n - 1), 1000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resting, restLeft]);
+
+  // --- Voz: número de cada repetición ("1, 2, … 7 última") ---
+  useEffect(() => {
+    if (mode !== "tracking" || resting) { prevCountRef.current = count; return; }
+    if (count > prevCountRef.current) {
+      const c = cues.repCue(count, targetReps);
+      if (c) say(c, true);
+    }
+    prevCountRef.current = count;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count]);
+
+  // --- Voz: avisa cuando el motor está armado y empieza a contar ---
+  useEffect(() => {
+    if (mode === "tracking" && !resting && live.armed && !readySpokenRef.current && count === 0) {
+      readySpokenRef.current = true;
+      say(cues.readyCue);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.armed]);
+
+  // --- Voz: avisos de técnica / "no contó" (cortos y sin repetirse) ---
+  useEffect(() => {
+    if (mode !== "tracking" || resting || !live.message || live.formState !== "bad") return;
+    if (throttler.allow(live.message, Date.now())) say(cues.shortenFault(live.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.message, live.formState]);
+
+  // Al salir de la pantalla a mitad de serie, se guarda lo hecho.
+  useEffect(() => {
+    if (!isFocused) flushSet();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFocused]);
+
+  // =========================================================================
+  // v0.8 — COMANDOS DE VOZ
+  // =========================================================================
+  const exerciseList = useMemo(() => Object.values(EXERCISE_PRESETS).map((e) => ({ id: e.id, name: e.name })), []);
+  const cancelPrep = () => { prepTimers.current.forEach(clearTimeout); prepTimers.current = []; };
+
+  /** "Inicia": cuenta 3-2-1 para que te coloques y empieza una serie nueva. */
+  const startWithCountdown = () => {
+    cancelPrep();
+    if (mode !== "tracking") { say("Elige primero un ejercicio", true); return; }
+    setPaused(true);                                         // no cuenta mientras te colocas
+    say("Prepárate", true);
+    [["3", 1300], ["2", 2300], ["1", 3300]].forEach(([w, ms]) => prepTimers.current.push(setTimeout(() => say(String(w), true), Number(ms))));
+    prepTimers.current.push(setTimeout(() => { newSet(); setPaused(false); say("¡Ya!", true); }, 4300));
+  };
+
+  const handleVoice = (p: ParsedCommand) => {
+    const c = p.cmd;
+    Vibration.vibrate(35);
+    showHeard(`🎙 ${describeCommand(c, exerciseList)}`);
+    switch (c.type) {
+      case "start":
+        startWithCountdown(); break;
+      case "pause":
+        cancelPrep(); setPaused(true); say("Pausado", true); break;
+      case "resume":
+        cancelPrep(); engineRef.current?.resume(); setPaused(false); say("Continuamos", true); break;
+      case "reset":
+        cancelPrep(); if (resting) setResting(false);
+        setPaused(false); newSet(); say("De nuevo. Colócate en posición", true); break;
+      case "finishSet":
+        cancelPrep();
+        if (count > 0) startRest(); else say("Aún no hay repeticiones", true);
+        break;
+      case "skipRest":
+        if (resting) endRest(); break;
+      case "addRest":
+        setRestLeft((n) => n + c.seconds); restTotalRef.current += c.seconds;
+        say(`${c.seconds} segundos más`, true); break;
+      case "repeatCount":
+        say(count === 1 ? "Una repetición" : `${count} repeticiones`, true); break;
+      case "incr": adjustCount(1); break;
+      case "decr": adjustCount(-1); break;
+      case "mute":
+        say("Voz desactivada", true);
+        setTimeout(() => { setVoiceOn(false); AsyncStorage.setItem("aio_voice_enabled", "0").catch(() => {}); }, 1400);
+        break;
+      case "unmute":
+        setVoiceOn(true); AsyncStorage.setItem("aio_voice_enabled", "1").catch(() => {});
+        ownSpeech.note("Voz activada", Date.now()); audioCoach.speak("Voz activada", true);
+        break;
+      case "flip":
+        setCameraPosition((x) => (x === "back" ? "front" : "back")); break;
+      case "changeExercise":
+        cancelPrep(); flushSet(); setPaused(false); setMode("select_exercise"); break;
+      case "selectExercise": {
+        const ex = EXERCISE_PRESETS[c.id];
+        if (ex) { cancelPrep(); setPaused(false); selectExercise(ex); say(ex.name, true); }
+        break;
+      }
+      case "setWeight":
+        setUseExtraWeight(true); setWeight(c.kg); say(`${c.kg} kilos`, true); break;
+      case "setReps":
+        setTargetReps(c.reps); say(`${c.reps} repeticiones`, true); break;
+      case "help":
+        showHeard("Di: inicia · detente · continúa · de nuevo · descanso · más tiempo · cuántas llevo · peso 60 kilos · o el nombre de un ejercicio", 7000);
+        say("Puedes decir: inicia, detente, continúa, de nuevo, descanso, más tiempo, cuántas llevo, o el nombre de un ejercicio", true);
+        break;
+    }
+  };
+  const voiceHandlerRef = useRef(handleVoice);
+  voiceHandlerRef.current = handleVoice;
+
+  const voice = useVoiceControl({
+    getContext: () => ({ mode: mode === "tracking" ? "tracking" : "menu", resting, exercises: exerciseList }),
+    onCommand: (p) => voiceHandlerRef.current(p),
+    filter: ownSpeech,
+    onStatus: (m) => showHeard(`⚠️ ${m}`, 5000)
+  });
+  // Al salir de la pantalla se apaga el micrófono y se cancela la cuenta regresiva
+  useEffect(() => { if (!isFocused) { voice.stop(); cancelPrep(); } }, [isFocused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- Manejador de permiso de cámara ---
   const handleRequestCameraPermission = async () => {
@@ -327,6 +491,12 @@ export const CameraScreen: React.FC = () => {
 
   // --- Seleccionar ejercicio e ir directo a tracking ---
   const selectExercise = (ex: ExercisePreset) => {
+    flushSet();                       // guarda la serie del ejercicio anterior (si quedó a medias)
+    recordedRef.current = false;
+    prevCountRef.current = 0;
+    readySpokenRef.current = false;
+    lastSetIdRef.current = null;
+    throttler.reset();
     setPreset(ex);
     engineRef.current = new LiveFormEngine(ex);
     setCount(0);
@@ -478,13 +648,10 @@ export const CameraScreen: React.FC = () => {
                 style={styles.categoryHeader}
                 onPress={() => setCollapsedCats((c) => ({ ...c, [cat]: !isCollapsed }))}
               >
-                <ImageBackground source={COVERS[cat]} resizeMode="cover" style={styles.categoryBanner}>
-                  <GradientFill colors={["#08080c33", "#08080ce6"]} start={[0, 0]} end={[1, 0]} />
-                  <Text style={styles.categoryEmoji}>{meta.emoji}</Text>
-                  <Text style={styles.categoryLabel}>{meta.label}</Text>
-                  <Text style={styles.categoryCount}>{exercises.length}</Text>
-                  <Text style={styles.categoryChevron}>{isCollapsed ? "▸" : "▾"}</Text>
-                </ImageBackground>
+                <Text style={styles.categoryEmoji}>{meta.emoji}</Text>
+                <Text style={styles.categoryLabel}>{meta.label}</Text>
+                <Text style={styles.categoryCount}>{exercises.length}</Text>
+                <Text style={styles.categoryChevron}>{isCollapsed ? "▸" : "▾"}</Text>
               </Pressable>
 
               {!isCollapsed && (
@@ -599,6 +766,9 @@ export const CameraScreen: React.FC = () => {
             <Pressable style={styles.restBtn} onPress={() => setRestLeft((n) => n + 15)}>
               <Text style={styles.restBtnText}>+15 s</Text>
             </Pressable>
+            <Pressable style={styles.restBtn} onPress={() => { setRestLeft((n) => n + 30); restTotalRef.current += 30; }}>
+              <Text style={styles.restBtnText}>+30 s</Text>
+            </Pressable>
           </View>
           <Pressable style={[styles.restBtn, styles.restBtnPrimary]} onPress={endRest}>
             <Text style={[styles.restBtnText, { color: colors.bg }]}>Saltar descanso · Serie {setNumber + 1}</Text>
@@ -606,13 +776,43 @@ export const CameraScreen: React.FC = () => {
         </View>
       )}
 
+      {heard && (
+        <View style={styles.heardBanner} pointerEvents="none">
+          <Text style={styles.heardText}>{heard}</Text>
+        </View>
+      )}
+      {paused && mode === "tracking" && (
+        <View style={styles.pausedBanner} pointerEvents="none">
+          <Text style={styles.pausedText}>⏸ PAUSADO · di "continúa"</Text>
+        </View>
+      )}
+      {prBanner && (
+        <View style={styles.prBanner} pointerEvents="none">
+          <Text style={styles.prBannerText}>{prBanner}</Text>
+        </View>
+      )}
+
       {/* HUD mínimo */}
       <View style={styles.hudTop}>
-        <Pressable style={styles.hudBtn} onPress={() => setMode("select_exercise")}>
+        <Pressable style={styles.hudBtn} onPress={() => { flushSet(); setMode("select_exercise"); }}>
           <Text style={styles.hudBtnText}>← Atrás</Text>
         </Pressable>
         <Text style={styles.hudTitle}>{preset.emoji} {preset.name}</Text>
         <View style={styles.hudTopRight}>
+          <Pressable
+            style={[styles.hudBtn, voice.listening && { backgroundColor: colors.accent }]}
+            onPress={voice.toggle}
+            hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
+          >
+            <Icon name={voice.listening ? "mic" : "mic-off-outline"} size={18} color={voice.listening ? "#08080c" : isVoiceControlAvailable() ? "#fff" : "#888"} />
+          </Pressable>
+          <Pressable
+            style={styles.hudBtn}
+            onPress={toggleVoice}
+            hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
+          >
+            <Icon name={voiceOn && isVoiceAvailable() ? "volume-high" : "volume-mute"} size={18} color="#fff" />
+          </Pressable>
           <Pressable
             style={styles.hudBtn}
             onPress={() => setCameraPosition((p) => p === "back" ? "front" : "back")}
@@ -680,10 +880,6 @@ export const CameraScreen: React.FC = () => {
           <Text style={styles.hudStatValue}>{targetReps}</Text>
           <Text style={styles.hudStatUnit}>{GOAL_META[goal].label}</Text>
         </Pressable>
-        <Pressable style={styles.hudStat} onPress={toggleVoice}>
-          <Text style={styles.hudStatLabel}>Voz</Text>
-          <Text style={[styles.hudStatValue, { fontSize: 18 }]}>{voiceOn ? "🔊" : "🔇"}</Text>
-        </Pressable>
         {!resting && (
           <Pressable style={[styles.hudStat, { backgroundColor: colors.accent }]} onPress={count > 0 ? startRest : newSet}>
             <Text style={[styles.hudStatLabel, { color: colors.bg }]}>{count > 0 ? "Terminar" : "Reiniciar"}</Text>
@@ -708,14 +904,14 @@ const styles = StyleSheet.create({
 
   // Selector
   selectorContainer: { padding: spacing.lg, paddingTop: spacing.xl + 12, paddingBottom: spacing.xxl },
-  selectorTitle: { color: colors.bright, fontSize: 34, fontFamily: "Inter-ExtraBold", letterSpacing: -0.5, marginBottom: spacing.xs },
+  selectorTitle: { color: colors.bright, fontSize: 28, fontWeight: "800", marginBottom: spacing.xs },
   selectorSubtitle: { color: colors.textMuted, fontSize: 14, marginBottom: spacing.lg, lineHeight: 19 },
 
   stepperRow: { flexDirection: "row", gap: spacing.md, marginBottom: spacing.lg },
-  stepperBox: { flex: 1, backgroundColor: colors.bgCard, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line },
+  stepperBox: { flex: 1, backgroundColor: colors.bgCard, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim },
   stepperLabel: { color: colors.textMuted, fontSize: 12, marginBottom: spacing.sm, textAlign: "center" },
   stepperControls: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.md },
-  stepperBtn: { ...glow(colors.accent), backgroundColor: colors.accent, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  stepperBtn: { backgroundColor: colors.accent, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   stepperBtnText: { color: colors.bg, fontSize: 22, fontWeight: "900" },
   stepperValue: { color: colors.bright, fontSize: 22, fontWeight: "800", minWidth: 50, textAlign: "center" },
 
@@ -733,12 +929,10 @@ const styles = StyleSheet.create({
   // Categorías
   categoryBlock: { marginBottom: spacing.lg },
   categoryHeader: {
-    borderRadius: radius.lg, overflow: "hidden",
-    borderWidth: 1, borderColor: colors.line, marginBottom: spacing.sm
-  },
-  categoryBanner: {
     flexDirection: "row", alignItems: "center", gap: spacing.sm,
-    paddingVertical: spacing.lg, paddingHorizontal: spacing.md
+    paddingVertical: spacing.sm, paddingHorizontal: spacing.sm,
+    backgroundColor: colors.bgCard, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.sm
   },
   categoryEmoji: { fontSize: 18 },
   categoryLabel: { color: colors.bright, fontSize: 16, fontWeight: "700", flex: 1 },
@@ -746,7 +940,7 @@ const styles = StyleSheet.create({
   categoryChevron: { color: colors.textMuted, fontSize: 14, marginLeft: 4 },
 
   exGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  exCard: { width: "47%", backgroundColor: colors.bgCard, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, position: "relative", overflow: "hidden" },
+  exCard: { width: "47%", backgroundColor: colors.bgCard, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim, position: "relative", overflow: "hidden" },
   exStripe: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4 },
   exEmoji: { fontSize: 28, marginBottom: spacing.xs },
   exName: { color: colors.bright, fontSize: 14, fontWeight: "700", marginBottom: 2 },
@@ -756,6 +950,12 @@ const styles = StyleSheet.create({
 
   // Tracking
   trackingContainer: { flex: 1, backgroundColor: "#000" },
+  heardBanner: { position: "absolute", top: 150, alignSelf: "center", backgroundColor: "rgba(20,20,32,0.92)", borderColor: "rgba(255,107,53,0.6)", borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, maxWidth: "90%", zIndex: 20 },
+  heardText: { color: "#fff", fontWeight: "700", fontSize: 13, textAlign: "center" },
+  pausedBanner: { position: "absolute", top: "42%", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.7)", paddingHorizontal: 20, paddingVertical: 12, borderRadius: 16, zIndex: 20 },
+  pausedText: { color: "#facc15", fontWeight: "900", fontSize: 16 },
+  prBanner: { position: "absolute", top: 96, alignSelf: "center", backgroundColor: "#facc15", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 24, zIndex: 20 },
+  prBannerText: { color: "#08080c", fontWeight: "900", fontSize: 15 },
   hudTop: { position: "absolute", top: 40, left: 12, right: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   hudTopRight: { flexDirection: "row", gap: 6, alignItems: "center" },
   hudBtn: { backgroundColor: "rgba(8,10,14,0.85)", paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.dim },

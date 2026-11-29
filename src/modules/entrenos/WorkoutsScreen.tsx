@@ -17,11 +17,9 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   View, Text, StyleSheet, Pressable, ScrollView, RefreshControl, FlatList,
-  Modal, TextInput, ImageBackground
+  Modal, TextInput
 } from "react-native";
-import { colors, spacing, radius, glow, overlay } from "@/theme/colors";
-import { ImageHero, GradientFill, FadeIn } from "@/components/ui";
-import { COVERS, type CoverKey } from "@/theme/images";
+import { colors, spacing, radius } from "@/theme/colors";
 import { openDatabase, queryAsync } from "@/modules/persistence/db";
 import { PlateCalculator } from "./PlateCalculator";
 import { HIITTimer, RestTimer } from "./HIITTimer";
@@ -94,7 +92,7 @@ export const WorkoutsScreen: React.FC = () => {
          WHERE e.id IN (SELECT DISTINCT exercise_id FROM sets ORDER BY created_at DESC LIMIT 5)`,
         []
       );
-      const sugg: any[] = [];
+      const sugg = [];
       for (const ex of exercises) {
         const s = await computeDoubleProgression({
           exerciseId: ex.id, minReps: 6, maxReps: 8, targetSets: 4, weightIncrementKg: 2.5
@@ -129,10 +127,8 @@ export const WorkoutsScreen: React.FC = () => {
       contentContainerStyle={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
     >
-      <FadeIn>
-        <Text style={styles.title}>Entrenos</Text>
-        <Text style={styles.subtitle}>Planifica tu semana y sigue rutinas guiadas</Text>
-      </FadeIn>
+      <Text style={styles.title}>Entrenos</Text>
+      <Text style={styles.subtitle}>Planifica tu semana y sigue rutinas guiadas</Text>
 
       {/* Deload alerts */}
       {deloadAlerts.length > 0 && (
@@ -169,23 +165,26 @@ export const WorkoutsScreen: React.FC = () => {
 
       {/* Tarjeta de rutina del día seleccionado */}
       {routineForSelectedDay ? (
-        <ImageHero
-          source={COVERS[coverForRoutine(routineForSelectedDay)]}
-          height={190}
+        <Pressable
+          style={styles.dayRoutineCard}
           onPress={() => setRoutineDetail(routineForSelectedDay!)}
         >
-          <Text style={styles.dayRoutineDay}>{selectedDay} · rutina sugerida</Text>
-          <Text style={styles.dayRoutineName}>{routineForSelectedDay.emoji} {routineForSelectedDay.name}</Text>
-          <Text style={styles.dayRoutineFocus}>{routineForSelectedDay.focus}</Text>
-          <View style={styles.dayRoutineMeta}>
-            <Text style={styles.dayRoutineMetaText}>
-              {routineForSelectedDay.blocks.length} ejercicios · {estimateRoutineMinutes(routineForSelectedDay)} min
-            </Text>
-            <Text style={[styles.difficultyPill, { color: DIFFICULTY_COLOR[routineForSelectedDay.difficulty] }]}>
-              {DIFFICULTY_LABEL[routineForSelectedDay.difficulty]}
-            </Text>
+          <View style={styles.dayRoutineStripe} />
+          <Text style={styles.dayRoutineEmoji}>{routineForSelectedDay.emoji}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.dayRoutineDay}>{selectedDay} · rutina sugerida</Text>
+            <Text style={styles.dayRoutineName}>{routineForSelectedDay.name}</Text>
+            <Text style={styles.dayRoutineFocus}>{routineForSelectedDay.focus}</Text>
+            <View style={styles.dayRoutineMeta}>
+              <Text style={styles.dayRoutineMetaText}>
+                {routineForSelectedDay.blocks.length} ejercicios · {estimateRoutineMinutes(routineForSelectedDay)} min
+              </Text>
+              <Text style={[styles.difficultyPill, { color: DIFFICULTY_COLOR[routineForSelectedDay.difficulty] }]}>
+                {DIFFICULTY_LABEL[routineForSelectedDay.difficulty]}
+              </Text>
+            </View>
           </View>
-        </ImageHero>
+        </Pressable>
       ) : (
         <View style={styles.dayRoutineCardEmpty}>
           <Text style={styles.dayRoutineEmojiEmpty}>🗓️</Text>
@@ -212,23 +211,20 @@ export const WorkoutsScreen: React.FC = () => {
         {myRoutines.map((r) => (
           <Pressable
             key={r.id}
-            style={({ pressed }) => [styles.routineCardH, pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] }]}
+            style={styles.routineCardH}
             onPress={() => setRoutineDetail(r)}
           >
-            <ImageBackground source={COVERS[coverForRoutine(r)]} resizeMode="cover" style={styles.routineCardBg}>
-              <GradientFill colors={overlay.bottom} start={[0, 0]} end={[0, 1]} />
-              <View style={[styles.routineCardStripe, { backgroundColor: DIFFICULTY_COLOR[r.difficulty] }]} />
-              <Text style={styles.routineEmoji}>{r.emoji}</Text>
-              <Text style={styles.routineName} numberOfLines={1}>{r.name}</Text>
-              <Text style={styles.routineFocus} numberOfLines={2}>{r.focus}</Text>
-              <View style={styles.routineMetaRow}>
-                <Text style={styles.routineMetaText}>
-                  {r.dayOfWeek === "any" ? "Cualquier día" : r.dayOfWeek}
-                </Text>
-                <Text style={styles.routineMetaText}>· {estimateRoutineMinutes(r)} min</Text>
-              </View>
-              <Text style={styles.routineSets}>{summarizeSetsReps(r)}</Text>
-            </ImageBackground>
+            <View style={[styles.routineCardStripe, { backgroundColor: DIFFICULTY_COLOR[r.difficulty] }]} />
+            <Text style={styles.routineEmoji}>{r.emoji}</Text>
+            <Text style={styles.routineName} numberOfLines={1}>{r.name}</Text>
+            <Text style={styles.routineFocus} numberOfLines={2}>{r.focus}</Text>
+            <View style={styles.routineMetaRow}>
+              <Text style={styles.routineMetaText}>
+                {r.dayOfWeek === "any" ? "Cualquier día" : r.dayOfWeek}
+              </Text>
+              <Text style={styles.routineMetaText}>· {estimateRoutineMinutes(r)} min</Text>
+            </View>
+            <Text style={styles.routineSets}>{summarizeSetsReps(r)}</Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -622,16 +618,6 @@ const ExercisePicker: React.FC<{ onPick: (p: ExercisePreset) => void }> = ({ onP
 // ============================================================================
 // Helpers
 // ============================================================================
-/** Portada según el tipo de rutina (por su id). */
-function coverForRoutine(r: { id: string }): CoverKey {
-  const id = r.id;
-  if (/hiit|cardio/.test(id)) return "cardio";
-  if (/push|pull/.test(id)) return "free_weight";
-  if (/leg/.test(id)) return "machine";
-  if (/upper/.test(id)) return "cable";
-  return "calisthenic"; // full body, movilidad, etc.
-}
-
 function currentDayOfWeek(): string {
   // America/Lima = UTC-5 sin DST. Calculamos el día de la semana en Lima
   // usando UTC + offset manual (sin depender del Intl ni del timezone del
@@ -672,7 +658,7 @@ const styles = StyleSheet.create({
     flex: 1, alignItems: "center", paddingVertical: 10,
     borderRadius: radius.md, gap: 4
   },
-  dayChipActive: { backgroundColor: colors.accent, ...glow(colors.accent) },
+  dayChipActive: { backgroundColor: colors.accent },
   dayChipLabel: { color: colors.textMuted, fontSize: 12, fontWeight: "800" },
   dayChipLabelActive: { color: colors.bg },
   dayDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.textDim },
@@ -696,8 +682,8 @@ const styles = StyleSheet.create({
   },
   dayRoutineEmoji: { fontSize: 40 },
   dayRoutineEmojiEmpty: { fontSize: 36 },
-  dayRoutineDay: { color: colors.accent, fontSize: 11, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase" },
-  dayRoutineName: { color: colors.bright, fontSize: 24, fontWeight: "900", marginTop: 2, letterSpacing: -0.3 },
+  dayRoutineDay: { color: colors.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase" },
+  dayRoutineName: { color: colors.bright, fontSize: 18, fontWeight: "900", marginTop: 2 },
   dayRoutineFocus: { color: colors.text, fontSize: 13, marginTop: 2 },
   dayRoutineMeta: { flexDirection: "row", gap: spacing.md, marginTop: 6, alignItems: "center" },
   dayRoutineMetaText: { color: colors.textMuted, fontSize: 12, fontWeight: "700" },
@@ -706,14 +692,14 @@ const styles = StyleSheet.create({
 
   // Tarjetas horizontales de rutinas sugeridas
   routineCardH: {
-    width: 200, backgroundColor: colors.surface, borderRadius: radius.xl,
-    borderWidth: 1, borderColor: colors.line, overflow: "hidden"
+    width: 180, backgroundColor: colors.surface, borderRadius: radius.lg,
+    padding: spacing.md, borderWidth: 1, borderColor: colors.dim,
+    position: "relative", overflow: "hidden"
   },
-  routineCardBg: { padding: spacing.md, paddingTop: spacing.xl, justifyContent: "flex-end", minHeight: 190 },
   routineCardStripe: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4 },
   routineEmoji: { fontSize: 32, marginBottom: 4 },
   routineName: { color: colors.bright, fontSize: 15, fontWeight: "800" },
-  routineFocus: { color: colors.text, fontSize: 12, marginTop: 2, minHeight: 32 },
+  routineFocus: { color: colors.textMuted, fontSize: 12, marginTop: 2, minHeight: 32 },
   routineMetaRow: { flexDirection: "row", gap: 4, marginTop: 6 },
   routineMetaText: { color: colors.text, fontSize: 11, fontWeight: "700" },
   routineSets: { color: colors.accent, fontSize: 11, fontWeight: "800", marginTop: 4 },
@@ -739,7 +725,7 @@ const styles = StyleSheet.create({
 
   // Tools
   toolsRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.lg },
-  toolBtn: { flex: 1, backgroundColor: colors.bgCard, paddingVertical: spacing.lg, borderRadius: radius.lg, alignItems: "center", borderWidth: 1, borderColor: colors.dim, gap: 4 },
+  toolBtn: { flex: 1, backgroundColor: colors.surface, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center", borderWidth: 1, borderColor: colors.dim, gap: 4 },
   toolEmoji: { fontSize: 18 },
   toolText: { color: colors.accent, fontWeight: "800", fontSize: 12 },
 
@@ -749,7 +735,7 @@ const styles = StyleSheet.create({
   emptyStateText: { color: colors.textMuted, fontSize: 13, textAlign: "center", lineHeight: 19 },
 
   // Historial
-  workoutCard: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.line, borderLeftWidth: 3, borderLeftColor: colors.accent },
+  workoutCard: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.dim },
   workoutHeader: { flexDirection: "row", justifyContent: "space-between", marginBottom: 4 },
   workoutName: { color: colors.bright, fontSize: 16, fontWeight: "700" },
   workoutDate: { color: colors.textMuted, fontSize: 12 },
