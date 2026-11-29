@@ -2,7 +2,7 @@ export default ({ config }) => ({
   ...config,
   name: "All-in-One Fitness",
   slug: "all-in-one-fitness",
-  version: "0.3.0",
+  version: "0.8.1",
   orientation: "portrait",
   icon: "./assets/icon.png",
   scheme: "aiofitness",
@@ -10,8 +10,8 @@ export default ({ config }) => ({
   newArchEnabled: true,
   android: {
     package: "com.aiofitness.coach",
-    versionCode: 3,
-    versionName: "0.3.0",
+    versionCode: 9, // súbelo en +1 en CADA build que quieras instalar como actualización
+    versionName: "0.8.1",
     permissions: [
       "android.permission.CAMERA",
       "android.permission.RECORD_AUDIO",

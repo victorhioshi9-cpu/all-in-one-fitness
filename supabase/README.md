@@ -44,3 +44,23 @@ eas build --profile preview --platform android
 ## 5. Verificar
 
 Tras el primer arranque del APK en el dispositivo, en el dashboard de Supabase debería aparecer una fila en `devices` y, al finalizar un entrenamiento, filas en `workouts` y `sets`.
+
+---
+
+## Actualización v0.8.1 — arreglo de las políticas (RLS)
+
+**Si ya habías ejecutado `schema.sql` antes, vuelve a ejecutarlo completo** en *SQL Editor* (es idempotente:
+usa `create ... if not exists`, `create or replace` y `drop policy if exists`).
+
+Qué cambia: las políticas ya no dependen de un ajuste de sesión que se perdía entre peticiones
+(`set_config(..., true)` solo dura una transacción, así que los `upsert` se rechazaban en silencio).
+Ahora usan `app_device_id()`, que lee la cabecera `x-device-id` que la app envía en cada petición.
+
+Cómo comprobar que funciona (con `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY` configuradas en el build):
+1. Entrena una serie o registra una comida en la app y espera a que sincronice.
+2. En Supabase → *Table Editor* → `workouts` / `sets` / `nutrition_logs` debe aparecer la fila con tu `device_id`.
+3. Si no aparece, revisa la tabla `sync_log` y los logs de la app (Más → Logs de diagnóstico).
+
+Límite de seguridad: el `device_id` es un UUID aleatorio que funciona como "contraseña" (no hay inicio de sesión).
+Quien lo conozca puede leer los datos de ese dispositivo. Para seguridad fuerte, el siguiente paso es Supabase Auth
+con inicio de sesión anónimo y políticas basadas en `auth.uid()`.

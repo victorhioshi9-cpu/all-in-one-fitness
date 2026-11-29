@@ -70,11 +70,17 @@ export async function loadWeekly(): Promise<LoadedWeekly> {
   }
 
   // ----- entrenos -----
+  // Se cuentan sesiones "completed" Y "in_progress" que tengan al menos una serie:
+  // la sesión de hoy queda "en curso" hasta 3 h después de la última serie y antes
+  // no se contaba (el informe decía que habías entrenado una sesión menos).
+  // El volumen ya se acumula serie a serie en workouts.total_volume_kg.
   const w = await safeQuery<{ c: number; v: number }>(
-    "SELECT COUNT(*) AS c, COALESCE(SUM(total_volume_kg),0) AS v FROM workouts WHERE status = 'completed' AND started_at >= ?", [startMs]
+    `SELECT COUNT(*) AS c, COALESCE(SUM(total_volume_kg),0) AS v FROM workouts w
+      WHERE w.status IN ('completed','in_progress') AND w.started_at >= ?
+        AND EXISTS (SELECT 1 FROM sets s WHERE s.workout_id = w.id)`, [startMs]
   );
   const sets = await safeQuery<{ c: number }>(
-    "SELECT COUNT(*) AS c FROM sets s JOIN workouts w ON s.workout_id = w.id WHERE w.status = 'completed' AND w.started_at >= ?", [startMs]
+    "SELECT COUNT(*) AS c FROM sets s JOIN workouts w ON s.workout_id = w.id WHERE w.status IN ('completed','in_progress') AND w.started_at >= ?", [startMs]
   );
   const prs = await safeQuery<{ c: number }>(
     "SELECT COUNT(*) AS c FROM personal_records WHERE achieved_at >= ?", [startMs]

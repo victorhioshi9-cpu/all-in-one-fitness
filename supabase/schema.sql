@@ -7,7 +7,8 @@
 -- Modelo:
 --   - Sin Auth (Fase 2/3). Cada dispositivo se identifica por `device_id`.
 --   - device_id se genera 1 vez en el móvil (expo-application + SecureStore)
---     y se manda en cada upsert. RLS filtra por device_id.
+--     y se manda en cada upsert y en la cabecera x-device-id. RLS filtra por device_id
+--     usando app_device_id() (ver más abajo).
 --   - Las tablas espejan el SQLite local (schema.sql + schema_phase3.sql).
 --   - upload-only: el móvil nunca descarga cambios del cloud en Fase 2/3.
 --   - 24 tablas totales + 2 funciones RPC + triggers updated_at.
@@ -16,6 +17,33 @@
 -- ---------------------------------------------------------------------------
 -- Identidad de dispositivos (registro ligero)
 -- ---------------------------------------------------------------------------
+-- ---------------------------------------------------------------------------
+-- app_device_id(): identifica al dispositivo en CADA petición (sin estado)
+--
+-- BUG CORREGIDO: antes las políticas comparaban contra un ajuste de sesión
+-- ('app.current_device_id') que la RPC set_device_context guardaba con
+-- set_config(..., true), es decir, SOLO durante esa misma petición. El upsert
+-- posterior llegaba sin ese valor, la política evaluaba "device_id = NULL" y
+-- Postgres rechazaba TODAS las escrituras (la sincronización fallaba en silencio).
+--
+-- Ahora se lee la cabecera `x-device-id` que el cliente ya envía en cada petición
+-- (PostgREST la expone en request.headers). Se mantiene el ajuste antiguo como
+-- respaldo. NOTA: el device_id es un UUID aleatorio que actúa como "contraseña":
+-- quien lo conozca puede leer esos datos. Para seguridad fuerte usa Supabase Auth
+-- (inicio de sesión anónimo) y políticas con auth.uid().
+-- ---------------------------------------------------------------------------
+create or replace function app_device_id()
+returns text
+language sql
+stable
+as $$
+  select coalesce(
+    nullif((nullif(current_setting('request.headers', true), '')::json ->> 'x-device-id'), ''),
+    nullif(current_setting('app.current_device_id', true), '')
+  );
+$$;
+grant execute on function app_device_id() to anon, authenticated;
+
 create table if not exists devices (
   device_id         text primary key,
   app_version       text,
@@ -31,7 +59,7 @@ create policy "devices_upsert_own" on devices
   for insert with check (true);
 drop policy if exists "devices_update_own" on devices;
 create policy "devices_update_own" on devices
-  for update using (device_id = current_setting('app.current_device_id', true));
+  for update using (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Catálogo de ejercicios
@@ -84,8 +112,8 @@ alter table workouts enable row level security;
 drop policy if exists "workouts_owner_rw" on workouts;
 create policy "workouts_owner_rw" on workouts
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Sets
@@ -118,8 +146,8 @@ alter table sets enable row level security;
 drop policy if exists "sets_owner_rw" on sets;
 create policy "sets_owner_rw" on sets
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Rep events (eventos crudos por repetición)
@@ -145,8 +173,8 @@ alter table rep_events enable row level security;
 drop policy if exists "rep_events_owner_rw" on rep_events;
 create policy "rep_events_owner_rw" on rep_events
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Body metrics (incluye composición completa de la Xiaomi S400 Scale)
@@ -178,8 +206,8 @@ alter table body_metrics enable row level security;
 drop policy if exists "body_metrics_owner_rw" on body_metrics;
 create policy "body_metrics_owner_rw" on body_metrics
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Nutrition logs
@@ -207,8 +235,8 @@ alter table nutrition_logs enable row level security;
 drop policy if exists "nutrition_logs_owner_rw" on nutrition_logs;
 create policy "nutrition_logs_owner_rw" on nutrition_logs
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Hydration logs
@@ -230,8 +258,8 @@ alter table hydration_logs enable row level security;
 drop policy if exists "hydration_logs_owner_rw" on hydration_logs;
 create policy "hydration_logs_owner_rw" on hydration_logs
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Health Connect cache (importado desde Mi Fitness y otros sources)
@@ -257,8 +285,8 @@ alter table health_connect_cache enable row level security;
 drop policy if exists "hc_owner_rw" on health_connect_cache;
 create policy "hc_owner_rw" on health_connect_cache
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Personal records
@@ -280,8 +308,8 @@ alter table personal_records enable row level security;
 drop policy if exists "pr_owner_rw" on personal_records;
 create policy "pr_owner_rw" on personal_records
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Readiness / Inteligencia Cruzada (precomputados por el worker)
@@ -314,8 +342,8 @@ alter table daily_intelligence enable row level security;
 drop policy if exists "di_owner_rw" on daily_intelligence;
 create policy "di_owner_rw" on daily_intelligence
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Sync log (qué subió y cuándo)
@@ -334,8 +362,8 @@ alter table sync_log enable row level security;
 drop policy if exists "sync_log_owner_rw" on sync_log;
 create policy "sync_log_owner_rw" on sync_log
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ============================================================================
 -- FASE 3 — Tablas adicionales
@@ -361,8 +389,8 @@ alter table routines enable row level security;
 drop policy if exists "routines_owner_rw" on routines;
 create policy "routines_owner_rw" on routines
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Etiquetas rápidas de estado por serie
@@ -383,8 +411,8 @@ alter table set_state_tags enable row level security;
 drop policy if exists "set_tags_owner_rw" on set_state_tags;
 create policy "set_tags_owner_rw" on set_state_tags
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Grabaciones de series (video path + biomecánica comprimida)
@@ -410,8 +438,8 @@ alter table set_recordings enable row level security;
 drop policy if exists "set_recordings_owner_rw" on set_recordings;
 create policy "set_recordings_owner_rw" on set_recordings
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Catálogo de alimentos precargados + custom + barcode cache + combos
@@ -445,8 +473,8 @@ alter table foods enable row level security;
 drop policy if exists "foods_owner_rw" on foods;
 create policy "foods_owner_rw" on foods
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Suplementos y registro de toma
@@ -470,8 +498,8 @@ alter table supplement_logs enable row level security;
 drop policy if exists "supplement_logs_owner_rw" on supplement_logs;
 create policy "supplement_logs_owner_rw" on supplement_logs
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Periodización: ciclos de X semanas
@@ -499,8 +527,8 @@ alter table periodization_cycles enable row level security;
 drop policy if exists "periodization_owner_rw" on periodization_cycles;
 create policy "periodization_owner_rw" on periodization_cycles
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Plan semanal de comidas (1 plantilla por día de la semana)
@@ -522,8 +550,8 @@ alter table weekly_meal_plan enable row level security;
 drop policy if exists "meal_plan_owner_rw" on weekly_meal_plan;
 create policy "meal_plan_owner_rw" on weekly_meal_plan
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Lista de compras generada desde el plan semanal
@@ -544,8 +572,8 @@ alter table shopping_list_items enable row level security;
 drop policy if exists "shopping_owner_rw" on shopping_list_items;
 create policy "shopping_owner_rw" on shopping_list_items
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Recordatorios locales (configuración persistida en cloud)
@@ -569,8 +597,8 @@ alter table local_reminders enable row level security;
 drop policy if exists "reminders_owner_rw" on local_reminders;
 create policy "reminders_owner_rw" on local_reminders
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Mapa de calor muscular precomputado (rolling 7d)
@@ -593,8 +621,8 @@ alter table muscle_heatmap enable row level security;
 drop policy if exists "heatmap_owner_rw" on muscle_heatmap;
 create policy "heatmap_owner_rw" on muscle_heatmap
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Calendario: métricas diarias agregadas
@@ -620,8 +648,8 @@ alter table calendar_days enable row level security;
 drop policy if exists "calendar_days_owner_rw" on calendar_days;
 create policy "calendar_days_owner_rw" on calendar_days
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ---------------------------------------------------------------------------
 -- Calendario: planificación futura (qué sesión tocaría hacer)
@@ -645,8 +673,8 @@ alter table planned_sessions enable row level security;
 drop policy if exists "planned_sessions_owner_rw" on planned_sessions;
 create policy "planned_sessions_owner_rw" on planned_sessions
   for all
-  using (device_id = current_setting('app.current_device_id', true))
-  with check (device_id = current_setting('app.current_device_id', true));
+  using (device_id = (select app_device_id()))
+  with check (device_id = (select app_device_id()));
 
 -- ============================================================================
 -- Triggers y funciones
@@ -704,7 +732,7 @@ end;
 $$;
 
 -- El cliente Supabase invoca set_device_context(deviceId) antes del primer upsert
--- para poblar el GUC 'app.current_device_id' y que las RLS policies filtre por device.
+-- (YA NO ES NECESARIA para las políticas: usan la cabecera x-device-id. Se mantiene por compatibilidad.)
 create or replace function set_device_context(p_device_id text)
 returns void
 language plpgsql
