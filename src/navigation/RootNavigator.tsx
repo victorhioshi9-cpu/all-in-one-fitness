@@ -32,8 +32,6 @@ import { HomeScreen } from "@/modules/home/HomeScreen";
 import { ExerciseLibraryScreen } from "@/modules/library/ExerciseLibraryScreen";
 import { ExerciseDetailScreen } from "@/modules/library/ExerciseDetailScreen";
 import { ProgressScreen } from "@/modules/stats/ProgressScreen";
-import { MeasurementsScreen } from "@/modules/measurements/MeasurementsScreen";
-import { AccountScreen } from "@/modules/account/AccountScreen";
 import { AchievementsScreen } from "@/modules/stats/AchievementsScreen";
 import { Icon, type IconName } from "@/components/Icon";
 
@@ -103,9 +101,7 @@ const ExportScreenImpl: React.FC = () => {
 
 const TabBarMoreScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const items: { label: string; target: string; icon: IconName }[] = [
-    { label: "Mi cuenta y respaldo", target: "Account", icon: "cloud-done-outline" },
     { label: "Mi perfil", target: "Profile", icon: "person-outline" },
-    { label: "Medidas corporales", target: "Measurements", icon: "resize-outline" },
     { label: "Progreso y gráficas", target: "Progress", icon: "stats-chart-outline" },
     { label: "Logros y racha", target: "Achievements", icon: "trophy-outline" },
     { label: "Mi plan", target: "Plan", icon: "flag-outline" },
@@ -237,8 +233,6 @@ export const RootNavigator: React.FC = () => {
         )}
       </Stack.Screen>
       <Stack.Screen name="More" component={TabBarMoreScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Más" }} />
-      <Stack.Screen name="Account" component={AccountScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTitle: "Cuenta" }} />
-      <Stack.Screen name="Measurements" component={MeasurementsScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTitle: "Medidas" }} />
       <Stack.Screen name="Progress" component={ProgressScreen} options={{ headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTitle: "Progreso" }} />
       <Stack.Screen name="Achievements" component={AchievementsScreen} options={{ headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTitle: "Logros y racha" }} />
       <Stack.Screen name="ExerciseDetail" component={ExerciseDetailScreen} options={{ headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerShadowVisible: false, headerTitle: "Ejercicio" }} />

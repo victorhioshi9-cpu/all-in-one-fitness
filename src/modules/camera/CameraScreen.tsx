@@ -14,7 +14,7 @@
 import React, { useState, useRef, useMemo, useEffect } from "react";
 import {
   View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions,
-  ActivityIndicator, Linking, Alert, TextInput, Keyboard, AppState, Switch, Vibration
+  ActivityIndicator, Linking, Alert, TextInput, Keyboard, AppState, Switch, Vibration, Animated
 } from "react-native";
 import { Camera, useCameraPermission, useCameraDevice } from "react-native-vision-camera";
 import { useIsFocused, useRoute } from "@react-navigation/native";
@@ -26,6 +26,7 @@ import * as cues from "@/modules/audioCoach/coachCues";
 import { Icon } from "@/components/Icon";
 import { useVoiceControl, isVoiceControlAvailable } from "@/modules/voice/useVoiceControl";
 import { OwnSpeechFilter, describeCommand, type ParsedCommand } from "@/modules/voice/voiceCommands";
+import { VoiceGuide } from "@/modules/voice/VoiceGuide";
 
 import { EXERCISE_PRESETS, type ExercisePreset } from "@/modules/biomechanics/exercisePresets";
 import { colors, spacing, radius } from "@/theme/colors";
@@ -181,6 +182,26 @@ export const CameraScreen: React.FC = () => {
     setHeard(text);
     if (heardTimer.current) clearTimeout(heardTimer.current);
     heardTimer.current = setTimeout(() => setHeard(null), ms);
+  };
+  // --- v0.8.1: el HUD se oculta a los 3 s mientras grabas; reaparece al tocar o con una orden ---
+  const HUD_HIDE_MS = 3000;
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [hudVisible, setHudVisible] = useState(true);
+  const hudVisibleRef = useRef(true);
+  const hudAnim = useRef(new Animated.Value(1)).current;
+  const hudTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoHideRef = useRef(false);
+  const fadeHud = (to: 0 | 1) =>
+    Animated.timing(hudAnim, { toValue: to, duration: to === 1 ? 180 : 450, useNativeDriver: true }).start();
+  const wakeHud = () => {
+    if (hudTimer.current) clearTimeout(hudTimer.current);
+    if (!hudVisibleRef.current) { hudVisibleRef.current = true; setHudVisible(true); fadeHud(1); }
+    if (autoHideRef.current) {
+      hudTimer.current = setTimeout(() => {
+        if (!autoHideRef.current) return;
+        hudVisibleRef.current = false; setHudVisible(false); fadeHud(0);
+      }, HUD_HIDE_MS);
+    }
   };
   const say = (text: string, urgent = false) => {
     if (!voiceOn) return;
@@ -347,6 +368,19 @@ export const CameraScreen: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resting, restLeft]);
 
+  // Solo se oculta mientras se graba: no en descanso, pausa, editor de meta ni guía de voz.
+  const autoHide = mode === "tracking" && !resting && !paused && !goalOpen && !helpOpen;
+  autoHideRef.current = autoHide;
+  useEffect(() => {
+    if (autoHide) wakeHud();                    // se muestra y arranca la cuenta de 3 s
+    else {                                      // fuera de grabación: siempre visible
+      if (hudTimer.current) clearTimeout(hudTimer.current);
+      hudVisibleRef.current = true; setHudVisible(true); fadeHud(1);
+    }
+    return () => { if (hudTimer.current) clearTimeout(hudTimer.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoHide]);
+
   // --- Voz: número de cada repetición ("1, 2, … 7 última") ---
   useEffect(() => {
     if (mode !== "tracking" || resting) { prevCountRef.current = count; return; }
@@ -399,6 +433,7 @@ export const CameraScreen: React.FC = () => {
   const handleVoice = (p: ParsedCommand) => {
     const c = p.cmd;
     Vibration.vibrate(35);
+    wakeHud();
     showHeard(`🎙 ${describeCommand(c, exerciseList)}`);
     switch (c.type) {
       case "start":
@@ -445,8 +480,8 @@ export const CameraScreen: React.FC = () => {
       case "setReps":
         setTargetReps(c.reps); say(`${c.reps} repeticiones`, true); break;
       case "help":
-        showHeard("Di: inicia · detente · continúa · de nuevo · descanso · más tiempo · cuántas llevo · peso 60 kilos · o el nombre de un ejercicio", 7000);
-        say("Puedes decir: inicia, detente, continúa, de nuevo, descanso, más tiempo, cuántas llevo, o el nombre de un ejercicio", true);
+        setHelpOpen(true);
+        say("Aquí tienes los comandos", true);
         break;
     }
   };
@@ -580,6 +615,12 @@ export const CameraScreen: React.FC = () => {
         <Text style={styles.selectorSubtitle}>
           Toca un ejercicio para iniciar la cámara al instante.
         </Text>
+        <Pressable style={styles.voiceGuideBtn} onPress={() => setHelpOpen(true)}>
+          <Icon name="mic-outline" size={18} color={colors.accent} />
+          <Text style={styles.voiceGuideBtnText}>Comandos de voz: ver qué puedes decir</Text>
+          <Icon name="chevron-forward" size={16} color={colors.textDim} />
+        </Pressable>
+        <VoiceGuide visible={helpOpen} onClose={() => setHelpOpen(false)} />
 
         {/* Steppers grandes */}
         <View style={styles.stepperRow}>
@@ -689,6 +730,7 @@ export const CameraScreen: React.FC = () => {
     <View
       key={reloadKey}
       style={styles.trackingContainer}
+      onTouchStart={wakeHud}
       onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
     >
       <Camera
@@ -704,7 +746,7 @@ export const CameraScreen: React.FC = () => {
         frameProcessor={resting ? undefined : frameProcessor}
       />
 
-      {/* Overlay de puntos del esqueleto */}
+      {/* Overlay de puntos del esqueleto: SIEMPRE visible (también con el HUD oculto) */}
       {!resting && pose && pose._hasData ? (
         <SkeletonPoints pose={pose} width={box.w} height={box.h} mirror={cameraPosition === "front"} />
       ) : null}
@@ -718,14 +760,7 @@ export const CameraScreen: React.FC = () => {
           </Text>
         </View>
       )}
-      {/* Lectura en vivo: te dice a qué ángulo hay que llegar para que cuente la rep */}
-      {!resting && !goalReached && live.bodyVisible && live.supportsReps && live.armed && (
-        <View style={styles.poseStatus} pointerEvents="none">
-          <Text style={styles.poseStatusInfo}>
-            Ángulo {Math.round(live.angle)}° · cuenta al bajar de {Math.round(live.countAtDeg)}°
-          </Text>
-        </View>
-      )}
+      {/* Avisos de problema (cuerpo perdido / FPS bajos): SIEMPRE visibles */}
       {!resting && !goalReached && (!live.bodyVisible || (fps > 0 && fps < 12)) && (
         <View style={styles.poseStatus} pointerEvents="none">
           {poseAvailable ? (
@@ -735,6 +770,16 @@ export const CameraScreen: React.FC = () => {
           ) : (
             <Text style={styles.poseStatusInfo}>ML Kit no disponible</Text>
           )}
+        </View>
+      )}
+
+      {/* Lo que SÍ se oculta: lectura de ángulo y cuadro de técnica */}
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: hudAnim }]} pointerEvents="none">
+      {!resting && !goalReached && live.bodyVisible && live.supportsReps && live.armed && (
+        <View style={styles.poseStatus} pointerEvents="none">
+          <Text style={styles.poseStatusInfo}>
+            Ángulo {Math.round(live.angle)}° · cuenta al bajar de {Math.round(live.countAtDeg)}°
+          </Text>
         </View>
       )}
 
@@ -748,6 +793,7 @@ export const CameraScreen: React.FC = () => {
           hint={preset.calibrationHint}
         />
       )}
+      </Animated.View>
 
       {/* Pantalla de descanso: cámara y detección apagadas */}
       {resting && (
@@ -792,13 +838,17 @@ export const CameraScreen: React.FC = () => {
         </View>
       )}
 
-      {/* HUD mínimo */}
+      {/* HUD mínimo (se oculta solo; mientras está oculto, un toque lo despierta) */}
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: hudAnim }]} pointerEvents={hudVisible ? "box-none" : "none"}>
       <View style={styles.hudTop}>
         <Pressable style={styles.hudBtn} onPress={() => { flushSet(); setMode("select_exercise"); }}>
           <Text style={styles.hudBtnText}>← Atrás</Text>
         </Pressable>
         <Text style={styles.hudTitle}>{preset.emoji} {preset.name}</Text>
         <View style={styles.hudTopRight}>
+          <Pressable style={styles.hudBtn} onPress={() => setHelpOpen(true)} hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}>
+            <Icon name="help-circle-outline" size={18} color="#fff" />
+          </Pressable>
           <Pressable
             style={[styles.hudBtn, voice.listening && { backgroundColor: colors.accent }]}
             onPress={voice.toggle}
@@ -887,6 +937,29 @@ export const CameraScreen: React.FC = () => {
           </Pressable>
         )}
       </View>
+      </Animated.View>
+
+      {/* Contador compacto: con el HUD oculto, el número de reps se queda abajo, grande y legible */}
+      {mode === "tracking" && !resting && (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.miniCountWrap, { opacity: hudAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
+        >
+          <View style={styles.miniCount}>
+            <Text style={styles.miniCountNum}>{count}</Text>
+            <Text style={styles.miniCountSub}>/ {targetReps}</Text>
+          </View>
+        </Animated.View>
+      )}
+
+      {/* Mientras el HUD está oculto, un toque en cualquier parte lo despierta (sin pulsar nada debajo) */}
+      {!hudVisible && autoHide && (
+        <Pressable style={[StyleSheet.absoluteFill, { zIndex: 40 }]} onPress={wakeHud} />
+      )}
+      {/* Punto naranja: el micrófono sigue escuchando aunque el HUD esté oculto */}
+      {!hudVisible && voice.listening && <View style={styles.listenDot} pointerEvents="none" />}
+
+      <VoiceGuide visible={helpOpen} onClose={() => setHelpOpen(false)} />
     </View>
   );
 };
@@ -950,6 +1023,13 @@ const styles = StyleSheet.create({
 
   // Tracking
   trackingContainer: { flex: 1, backgroundColor: "#000" },
+  voiceGuideBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.dim, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 12, marginBottom: spacing.lg },
+  voiceGuideBtnText: { color: colors.text, fontWeight: "700", fontSize: 13, flex: 1 },
+  miniCountWrap: { position: "absolute", bottom: 34, left: 0, right: 0, alignItems: "center", zIndex: 25 },
+  miniCount: { flexDirection: "row", alignItems: "baseline", gap: 8, backgroundColor: "rgba(8,10,14,0.55)", paddingHorizontal: 26, paddingVertical: 6, borderRadius: 34 },
+  miniCountNum: { color: "#ffffff", fontSize: 64, fontWeight: "900", textShadowColor: "rgba(0,0,0,0.7)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
+  miniCountSub: { color: "rgba(255,255,255,0.7)", fontSize: 22, fontWeight: "800" },
+  listenDot: { position: "absolute", top: 18, right: 18, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent, opacity: 0.85, zIndex: 30 },
   heardBanner: { position: "absolute", top: 150, alignSelf: "center", backgroundColor: "rgba(20,20,32,0.92)", borderColor: "rgba(255,107,53,0.6)", borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, maxWidth: "90%", zIndex: 20 },
   heardText: { color: "#fff", fontWeight: "700", fontSize: 13, textAlign: "center" },
   pausedBanner: { position: "absolute", top: "42%", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.7)", paddingHorizontal: 20, paddingVertical: 12, borderRadius: 16, zIndex: 20 },

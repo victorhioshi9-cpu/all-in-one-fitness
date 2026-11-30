@@ -213,7 +213,6 @@ export const HomeScreen: React.FC = () => {
       <View style={styles.grid}>
         <Shortcut icon="stats-chart-outline" label="Progreso" onPress={() => navigation.navigate("Progress")} />
         <Shortcut icon="trophy-outline" label="Logros" onPress={() => navigation.navigate("Achievements")} />
-        <Shortcut icon="resize-outline" label="Medidas" onPress={() => navigation.navigate("Measurements")} />
         <Shortcut icon="flag-outline" label="Mi plan" onPress={() => navigation.navigate("Plan")} />
         <Shortcut icon="heart-outline" label="Salud" onPress={() => navigation.navigate("Health")} />
         <Shortcut icon="calendar-outline" label="Calendario" onPress={() => navigation.navigate("Calendar")} />
