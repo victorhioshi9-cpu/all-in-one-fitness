@@ -128,6 +128,10 @@ CREATE TABLE IF NOT EXISTS body_metrics (
   hip_cm          REAL,
   arm_cm          REAL,
   thigh_cm        REAL,
+  neck_cm         REAL,
+  shoulders_cm    REAL,
+  forearm_cm      REAL,
+  calf_cm         REAL,
   notes           TEXT,
   -- Fuente: 'manual' | 'health_connect' | 'mi_fitness'
   source          TEXT NOT NULL DEFAULT 'manual',

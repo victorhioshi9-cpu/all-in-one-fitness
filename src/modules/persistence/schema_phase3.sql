@@ -231,3 +231,78 @@ BEGIN
   INSERT INTO sync_queue (table_name, record_id, operation, payload, queued_at, next_retry_at)
   VALUES ('supplement_logs', NEW.id, 'upsert', NULL, NEW.created_at, NEW.created_at);
 END;
+
+-- ---------------------------------------------------------------------------
+-- v0.9 Cuentas/respaldo: triggers que faltaban para que TODO se suba a la nube
+--  * Tablas que nunca se encolaban: rep_events, nutrition_logs, hydration_logs, personal_records.
+--  * Ediciones (UPDATE) de filas ya subidas: antes no se volvían a encolar, así que la
+--    nube se quedaba con la versión vieja (p. ej. un entreno "in_progress").
+--  El WHEN evita el bucle: la propia subida actualiza synced_at y NO debe re-encolar.
+-- ---------------------------------------------------------------------------
+CREATE TRIGGER IF NOT EXISTS trg_rep_events_upsert
+AFTER INSERT ON rep_events
+BEGIN
+  INSERT INTO sync_queue (table_name, record_id, operation, payload, queued_at, next_retry_at)
+  VALUES ('rep_events', NEW.id, 'upsert', NULL, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_nutrition_logs_upsert
+AFTER INSERT ON nutrition_logs
+BEGIN
+  INSERT INTO sync_queue (table_name, record_id, operation, payload, queued_at, next_retry_at)
+  VALUES ('nutrition_logs', NEW.id, 'upsert', NULL, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_hydration_logs_upsert
+AFTER INSERT ON hydration_logs
+BEGIN
+  INSERT INTO sync_queue (table_name, record_id, operation, payload, queued_at, next_retry_at)
+  VALUES ('hydration_logs', NEW.id, 'upsert', NULL, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_personal_records_upsert
+AFTER INSERT ON personal_records
+BEGIN
+  INSERT INTO sync_queue (table_name, record_id, operation, payload, queued_at, next_retry_at)
+  VALUES ('personal_records', NEW.id, 'upsert', NULL, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_workouts_update
+AFTER UPDATE ON workouts
+WHEN NEW.synced_at IS OLD.synced_at
+BEGIN
+  INSERT INTO sync_queue (table_name, record_id, operation, payload, queued_at, next_retry_at)
+  VALUES ('workouts', NEW.id, 'upsert', NULL, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_sets_update
+AFTER UPDATE ON sets
+WHEN NEW.synced_at IS OLD.synced_at
+BEGIN
+  INSERT INTO sync_queue (table_name, record_id, operation, payload, queued_at, next_retry_at)
+  VALUES ('sets', NEW.id, 'upsert', NULL, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_body_metrics_update
+AFTER UPDATE ON body_metrics
+WHEN NEW.synced_at IS OLD.synced_at
+BEGIN
+  INSERT INTO sync_queue (table_name, record_id, operation, payload, queued_at, next_retry_at)
+  VALUES ('body_metrics', NEW.id, 'upsert', NULL, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_nutrition_logs_update
+AFTER UPDATE ON nutrition_logs
+WHEN NEW.synced_at IS OLD.synced_at
+BEGIN
+  INSERT INTO sync_queue (table_name, record_id, operation, payload, queued_at, next_retry_at)
+  VALUES ('nutrition_logs', NEW.id, 'upsert', NULL, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_hydration_logs_update
+AFTER UPDATE ON hydration_logs
+WHEN NEW.synced_at IS OLD.synced_at
+BEGIN
+  INSERT INTO sync_queue (table_name, record_id, operation, payload, queued_at, next_retry_at)
+  VALUES ('hydration_logs', NEW.id, 'upsert', NULL, CAST(strftime('%s','now') AS INTEGER) * 1000, CAST(strftime('%s','now') AS INTEGER) * 1000);
+END;

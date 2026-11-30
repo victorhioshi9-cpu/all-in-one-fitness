@@ -64,3 +64,34 @@ Cómo comprobar que funciona (con `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPA
 Límite de seguridad: el `device_id` es un UUID aleatorio que funciona como "contraseña" (no hay inicio de sesión).
 Quien lo conozca puede leer los datos de ese dispositivo. Para seguridad fuerte, el siguiente paso es Supabase Auth
 con inicio de sesión anónimo y políticas basadas en `auth.uid()`.
+
+---
+
+## v0.9 — Cuentas (correo + Google), respaldo y restauración
+
+### Pasos (una sola vez)
+1. **SQL Editor →** pega y ejecuta `supabase/migration_v0.9_cuentas.sql` (después de `schema.sql`; es idempotente).
+   Añade: columnas de medidas, tabla `account_links` + función `link_account`, tabla `app_state_backups`
+   y **permisos para el rol `authenticated`** (sin ellos, al iniciar sesión todo el sync fallaría).
+2. **Authentication → Providers → Email:** activado. Opcional: desactiva "Confirm email" mientras pruebas.
+3. **Google:**
+   - Google Cloud Console → *APIs y servicios → Credenciales → Crear ID de cliente OAuth* → tipo **Aplicación web**.
+     URI de redirección autorizado: `https://<tu-proyecto>.supabase.co/auth/v1/callback`.
+   - Supabase → *Authentication → Providers → Google*: actívalo y pega *Client ID* y *Client secret*.
+   - Supabase → *Authentication → URL Configuration → Redirect URLs*: añade `aiofitness://auth-callback`.
+4. Recompila la app (hay código nuevo y el `scheme` `aiofitness` ya existe en `app.config.ts`).
+
+### Cómo funciona
+- Tus datos siguen guardados bajo un **id de datos** (el `device_id`).
+- Al iniciar sesión, `link_account(id)` liga ese id a tu cuenta. En otro teléfono o tras reinstalar,
+  la cuenta devuelve su id: la app lo **adopta**, sube lo que tuviera local y **descarga** entrenos,
+  series, comidas, agua, medidas y récords; además restaura ajustes/perfil/plan (`app_state_backups`).
+- El respaldo de ajustes se actualiza solo en segundo plano (si hay cuenta vinculada) o con «Respaldar ahora».
+
+### Límites conocidos
+- **Seguridad:** el id de datos sigue siendo la llave de acceso a las filas (igual que antes). La cuenta solo
+  guarda dónde está y lo entrega a quien inicia sesión. Para aislamiento fuerte por usuario, el siguiente paso
+  es migrar las políticas RLS a `auth.uid()`.
+- No hay "olvidé mi contraseña" (haría falta una página web de restablecimiento); con Google no se necesita.
+- No se respaldan: fotos de «Análisis físico» (rutas locales), videos de series, ni la clave de USDA.
+- Sin probar contra un Supabase real: validado con SQLite real y una nube simulada (`npm run test:cloud`).

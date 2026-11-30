@@ -51,6 +51,18 @@ export function getCachedDeviceId(): string {
   return cachedId;
 }
 
+/**
+ * Adopta el identificador de datos de la cuenta (al iniciar sesión en una
+ * reinstalación u otro teléfono). Desde ese momento este dispositivo sube y
+ * lee los datos bajo ese id.
+ */
+export async function adoptDeviceId(id: string): Promise<void> {
+  await SecureStore.setItemAsync(KEY, id, {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY
+  });
+  cachedId = id;
+}
+
 export async function initDeviceIdentity(): Promise<void> {
   await getDeviceId();
 }

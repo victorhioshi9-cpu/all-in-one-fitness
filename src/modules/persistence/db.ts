@@ -50,9 +50,26 @@ export async function openDatabase(): Promise<SQLite.SQLiteDatabase> {
     await applySchema(db);
     // Aplicar migraciones Fase 3 (idempotentes con IF NOT EXISTS)
     await applySchemaFile(db, schemaPhase3Sql);
+    await ensureExtraColumns(db);
     _ready = true;
   }
   return db;
+}
+
+/**
+ * Migración para instalaciones que ya tenían la tabla body_metrics sin las
+ * medidas nuevas (cuello, hombros, antebrazo, pantorrilla). SQLite no admite
+ * "ADD COLUMN IF NOT EXISTS", así que miramos PRAGMA table_info antes.
+ */
+async function ensureExtraColumns(db: SQLite.SQLiteDatabase): Promise<void> {
+  const wanted: Array<[string, string]> = [
+    ["neck_cm", "REAL"], ["shoulders_cm", "REAL"], ["forearm_cm", "REAL"], ["calf_cm", "REAL"]
+  ];
+  const have = await db.getAllAsync<{ name: string }>("PRAGMA table_info(body_metrics)");
+  const names = new Set(have.map((c) => c.name));
+  for (const [col, typ] of wanted) {
+    if (!names.has(col)) await db.execAsync(`ALTER TABLE body_metrics ADD COLUMN ${col} ${typ}`);
+  }
 }
 
 async function applySchema(db: SQLite.SQLiteDatabase): Promise<void> {

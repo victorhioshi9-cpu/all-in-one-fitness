@@ -6,6 +6,8 @@
  */
 import { drainSyncQueue, countPending } from "@/modules/cloud/syncService";
 import { pingDevicePresence } from "@/modules/cloud/supabaseClient";
+import { maybeBackupState } from "@/modules/cloud/stateBackup";
+import { isLinked } from "@/modules/cloud/accountService";
 import { isOnline, onConnectivityChange } from "./netInfo";
 import { backgroundRunner } from "@/services/backgroundRunner";
 
@@ -41,6 +43,8 @@ async function workerLoop(): Promise<void> {
       if (pending > 0) {
         await drainOnce();
       } else {
+        // Sin filas pendientes: aprovecha para respaldar ajustes/perfil (si hay cuenta vinculada).
+        await maybeBackupState(isLinked);
         await sleep(SYNC_INTERVAL_MS);
         continue;
       }

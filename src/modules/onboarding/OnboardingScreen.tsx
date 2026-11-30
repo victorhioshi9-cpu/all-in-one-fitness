@@ -16,17 +16,21 @@
 import React, { useMemo, useState } from "react";
 import {
   View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions,
-  KeyboardAvoidingView, Platform
+  KeyboardAvoidingView, Platform, Modal
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, spacing, radius } from "@/theme/colors";
+import { NumberField } from "@/components/ui";
+import { AccountScreen } from "@/modules/account/AccountScreen";
+import { navyBodyFat } from "@/modules/measurements/bodyCalc";
+import { saveMeasurements } from "@/modules/measurements/measurementsRepo";
 import {
   useSettingsStore,
   computeTargets,
   type Gender, type Goal, type ActivityLevel
 } from "@/store/settingsStore";
 
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 5;
 
 export const OnboardingScreen: React.FC = () => {
   const { width } = useWindowDimensions();
@@ -34,6 +38,7 @@ export const OnboardingScreen: React.FC = () => {
   const setOnboardingCompleted = useSettingsStore((s) => s.setOnboardingCompleted);
 
   const [step, setStep] = useState(0);
+  const [showAccount, setShowAccount] = useState(false);
 
   // Estado local por wizard (se persiste al finalizar).
   const [gender, setGender] = useState<Gender | null>(null);
@@ -42,6 +47,14 @@ export const OnboardingScreen: React.FC = () => {
   const [weightKg, setWeightKg] = useState<number>(70);
   const [activityLevel, setActivityLevel] = useState<ActivityLevel | null>(null);
   const [goal, setGoal] = useState<Goal | null>(null);
+  // Paso opcional de medidas corporales (cintura/cuello/cadera -> % grasa estimado)
+  const [neckCm, setNeckCm] = useState<number | null>(null);
+  const [waistCm, setWaistCm] = useState<number | null>(null);
+  const [hipCm, setHipCm] = useState<number | null>(null);
+  const bodyFatEst = useMemo(
+    () => (gender ? navyBodyFat(gender, heightCm, waistCm, neckCm, hipCm) : null),
+    [gender, heightCm, waistCm, neckCm, hipCm]
+  );
 
   const targets = useMemo(
     () => computeTargets({ heightCm, weightKg, ageYears, gender, goal, activityLevel }),
@@ -52,8 +65,9 @@ export const OnboardingScreen: React.FC = () => {
     switch (step) {
       case 0: return gender !== null;
       case 1: return ageYears > 0 && heightCm > 0 && weightKg > 0;
-      case 2: return activityLevel !== null;
-      case 3: return goal !== null;
+      case 2: return true; // medidas corporales: opcional
+      case 3: return activityLevel !== null;
+      case 4: return goal !== null;
       default: return false;
     }
   }, [step, gender, ageYears, heightCm, weightKg, activityLevel, goal]);
@@ -61,8 +75,14 @@ export const OnboardingScreen: React.FC = () => {
   const handleFinalize = () => {
     if (!gender || !activityLevel || !goal) return;
     setOnboardingData({
-      heightCm, weightKg, ageYears, gender, goal, activityLevel
+      heightCm, weightKg, ageYears, gender, goal, activityLevel,
+      ...(bodyFatEst !== null ? { bodyFatManualPct: bodyFatEst } : {})
     });
+    // Guarda peso y medidas como primer registro (best-effort: no bloquea el onboarding).
+    saveMeasurements(
+      { weight_kg: weightKg, neck_cm: neckCm, waist_cm: waistCm, hip_cm: hipCm },
+      { bodyFatPct: bodyFatEst, source: "onboarding" }
+    ).catch((e) => console.warn("[onboarding] no se pudieron guardar las medidas", e));
     setOnboardingCompleted(true);
   };
 
@@ -90,9 +110,16 @@ export const OnboardingScreen: React.FC = () => {
             <Text style={styles.brandEmoji}>🏋️</Text>
             <View>
               <Text style={styles.brandTitle}>All-in-One Fitness</Text>
-              <Text style={styles.brandSub}>Configura tu perfil en 4 pasos</Text>
+              <Text style={styles.brandSub}>Configura tu perfil en 5 pasos</Text>
             </View>
           </View>
+
+          {/* ¿Ya tienes cuenta? Restaura tus datos tras reinstalar */}
+          {step === 0 && (
+            <Pressable style={styles.accountLink} onPress={() => setShowAccount(true)} hitSlop={8}>
+              <Text style={styles.accountLinkText}>☁️ ¿Ya tienes cuenta? Inicia sesión y recupera tus datos</Text>
+            </Pressable>
+          )}
 
           {/* Progress */}
           <View style={styles.progressTrack}>
@@ -128,10 +155,18 @@ export const OnboardingScreen: React.FC = () => {
           )}
 
           {step === 2 && (
-            <ActivityStep activity={activityLevel} onSelect={setActivityLevel} />
+            <BodyMeasuresStep
+              gender={gender} neckCm={neckCm} waistCm={waistCm} hipCm={hipCm}
+              onNeck={setNeckCm} onWaist={setWaistCm} onHip={setHipCm}
+              bodyFatEst={bodyFatEst}
+            />
           )}
 
           {step === 3 && (
+            <ActivityStep activity={activityLevel} onSelect={setActivityLevel} />
+          )}
+
+          {step === 4 && (
             <GoalStep
               goal={goal}
               onSelect={setGoal}
@@ -179,6 +214,11 @@ export const OnboardingScreen: React.FC = () => {
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <Modal visible={showAccount} animationType="slide" onRequestClose={() => setShowAccount(false)}>
+        {/* onDone: si se restauró un perfil con onboarding completo, App cambia sola a la app principal. */}
+        <AccountScreen onClose={() => setShowAccount(false)} onDone={() => setShowAccount(false)} />
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -236,21 +276,22 @@ const MeasurementsStep: React.FC<{
   <View>
     <Text style={styles.stepTitle}>Tus medidas</Text>
     <Text style={styles.stepSub}>
-      Edad, altura y peso actuales. Puedes cambiarlos después en "Mi perfil".
+      Edad, altura y peso actuales. Toca el número para escribirlo directo, o usa − / +.
+      Puedes cambiarlos después en "Mi perfil".
     </Text>
 
     <MeasureStepper
-      label="Edad" unit="años" value={ageYears}
+      label="Edad" unit="años" value={ageYears} min={10} max={100} decimals={0} onSet={onAge}
       onDec={() => onAge(Math.max(10, ageYears - 1))}
       onInc={() => onAge(Math.min(100, ageYears + 1))}
     />
     <MeasureStepper
-      label="Altura" unit="cm" value={heightCm}
+      label="Altura" unit="cm" value={heightCm} min={100} max={250} decimals={0} onSet={onHeight}
       onDec={() => onHeight(heightCm - 1)}
       onInc={() => onHeight(heightCm + 1)}
     />
     <MeasureStepper
-      label="Peso" unit="kg" value={weightKg}
+      label="Peso" unit="kg" value={weightKg} min={30} max={300} decimals={1} onSet={onWeight}
       onDec={() => onWeight(+(Math.max(30, weightKg - 0.5).toFixed(1)))}
       onInc={() => onWeight(+(Math.min(300, weightKg + 0.5).toFixed(1)))}
       step="0.5"
@@ -260,8 +301,9 @@ const MeasurementsStep: React.FC<{
 
 const MeasureStepper: React.FC<{
   label: string; unit: string; value: number; step?: string;
+  min: number; max: number; decimals: number; onSet: (n: number) => void;
   onDec: () => void; onInc: () => void;
-}> = ({ label, unit, value, step = "1", onDec, onInc }) => (
+}> = ({ label, unit, value, step = "1", min, max, decimals, onSet, onDec, onInc }) => (
   <View style={styles.measureRow}>
     <View>
       <Text style={styles.measureLabel}>{label}</Text>
@@ -272,7 +314,10 @@ const MeasureStepper: React.FC<{
         <Text style={styles.measureBtnSign}>−</Text>
         <Text style={styles.measureBtnStep}>{step}</Text>
       </Pressable>
-      <Text style={styles.measureValue}>{value}</Text>
+      <NumberField
+        value={value} min={min} max={max} decimals={decimals} onChange={onSet}
+        style={[styles.measureValue, styles.measureValueInput]}
+      />
       <Pressable style={({ pressed }: { pressed: boolean }) => [styles.measureBtn, pressed && styles.measureBtnPressed]} onPress={onInc}>
         <Text style={styles.measureBtnSign}>+</Text>
         <Text style={styles.measureBtnStep}>{step}</Text>
@@ -282,7 +327,54 @@ const MeasureStepper: React.FC<{
 );
 
 // ============================================================================
-// Paso 3: Nivel de actividad
+// Paso 3 (opcional): Medidas corporales
+// ============================================================================
+const BodyMeasuresStep: React.FC<{
+  gender: Gender | null;
+  neckCm: number | null; waistCm: number | null; hipCm: number | null;
+  onNeck: (n: number) => void; onWaist: (n: number) => void; onHip: (n: number) => void;
+  bodyFatEst: number | null;
+}> = ({ gender, neckCm, waistCm, hipCm, onNeck, onWaist, onHip, bodyFatEst }) => (
+  <View>
+    <Text style={styles.stepTitle}>Medidas corporales</Text>
+    <Text style={styles.stepSub}>
+      Opcional. Con cintura y cuello{gender === "female" ? " y cadera" : ""} estimamos tu % de grasa y afinamos
+      tus calorías y tu peso recomendado. Toca el número para escribirlo. Puedes saltar este paso.
+    </Text>
+    <BodyField label="Cuello" hint="Justo bajo la nuez" value={neckCm} onChange={onNeck} min={20} max={70} />
+    <BodyField label="Cintura" hint="A la altura del ombligo" value={waistCm} onChange={onWaist} min={40} max={200} />
+    {gender === "female" && (
+      <BodyField label="Cadera" hint="Parte más ancha" value={hipCm} onChange={onHip} min={50} max={200} />
+    )}
+    {bodyFatEst !== null && (
+      <View style={styles.bfBox}>
+        <Text style={styles.bfValue}>~{bodyFatEst}%</Text>
+        <Text style={styles.bfLabel}>grasa corporal estimada (método Navy, ±3–4 puntos)</Text>
+      </View>
+    )}
+  </View>
+);
+
+const BodyField: React.FC<{
+  label: string; hint: string; value: number | null; onChange: (n: number) => void; min: number; max: number;
+}> = ({ label, hint, value, onChange, min, max }) => (
+  <View style={styles.measureRow}>
+    <View>
+      <Text style={styles.measureLabel}>{label}</Text>
+      <Text style={styles.measureUnit}>{hint}</Text>
+    </View>
+    <View style={styles.measureStepper}>
+      <NumberField
+        value={value} min={min} max={max} decimals={1} onChange={onChange} placeholder="—"
+        style={[styles.measureValue, styles.measureValueInput]}
+      />
+      <Text style={styles.measureUnit}>cm</Text>
+    </View>
+  </View>
+);
+
+// ============================================================================
+// Paso 4: Nivel de actividad
 // ============================================================================
 const ACTIVITY_OPTIONS: Array<{ value: ActivityLevel; label: string; desc: string; emoji: string }> = [
   { value: "sedentary", label: "Sedentario", desc: "Trabajo de oficina, sin ejercicio", emoji: "🪑" },
@@ -486,6 +578,18 @@ const styles = StyleSheet.create({
   measureLabel: { color: colors.bright, fontSize: 16, fontWeight: "800" },
   measureUnit: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   measureStepper: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  accountLink: {
+    marginBottom: spacing.lg, padding: spacing.md, borderRadius: radius.lg, alignItems: "center",
+    borderWidth: 1, borderColor: colors.accent + "55", backgroundColor: colors.accentDim
+  },
+  accountLinkText: { color: colors.accent, fontSize: 13, fontWeight: "700", textAlign: "center" },
+  bfBox: {
+    marginTop: spacing.lg, padding: spacing.lg, borderRadius: radius.lg, alignItems: "center",
+    backgroundColor: colors.accentDim, borderWidth: 1, borderColor: colors.accent + "55"
+  },
+  bfValue: { color: colors.accent, fontSize: 40, fontWeight: "900" },
+  bfLabel: { color: colors.textMuted, fontSize: 12, marginTop: 4, textAlign: "center" },
+  measureValueInput: { borderBottomWidth: 2, borderBottomColor: colors.accent, minWidth: 84 },
   measureBtn: {
     alignItems: "center", justifyContent: "center",
     backgroundColor: "rgba(255,255,255,0.06)", borderRadius: radius.md,

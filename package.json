@@ -12,6 +12,7 @@
     "eas:build:apk": "eas build --profile preview --platform android",
     "eas:build:prod": "eas build --profile production --platform android",
     "supabase:migrate": "supabase db push",
+    "test:cloud": "node scripts/test-cloud-e2e.js",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

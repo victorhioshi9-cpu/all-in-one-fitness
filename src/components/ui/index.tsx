@@ -4,7 +4,7 @@
  */
 import React from "react";
 import {
-  View, Text, Pressable, StyleSheet, Animated, ImageBackground,
+  View, Text, Pressable, StyleSheet, Animated, ImageBackground, TextInput,
   type ViewStyle, type StyleProp, type ImageSourcePropType
 } from "react-native";
 import { Canvas, Group, Path, Rect, Skia, LinearGradient, vec } from "@shopify/react-native-skia";
@@ -219,6 +219,59 @@ export const CoverTile: React.FC<{
     </ImageBackground>
   </Pressable>
 );
+
+/**
+ * Campo numérico editable tocando el número (sin tener que subir de 0.5 en 0.5).
+ * - Acepta coma o punto decimal.
+ * - Va confirmando el valor mientras escribes (si está dentro de min..max), así
+ *   "Siguiente" siempre usa lo último escrito; al salir del campo lo ajusta al rango.
+ */
+export const NumberField: React.FC<{
+  value: number | null;
+  onChange: (n: number) => void;
+  min: number;
+  max: number;
+  decimals?: number;
+  placeholder?: string;
+  style?: StyleProp<import("react-native").TextStyle>;
+}> = ({ value, onChange, min, max, decimals = 1, placeholder, style }) => {
+  const fmt = (n: number | null) =>
+    n === null || n === undefined || Number.isNaN(n) ? "" : String(+n.toFixed(decimals));
+  const [draft, setDraft] = React.useState<string | null>(null);
+
+  const parse = (t: string): number | null => {
+    const n = parseFloat(t.replace(",", "."));
+    return Number.isFinite(n) ? n : null;
+  };
+  const finish = () => {
+    if (draft === null) return;
+    const n = parse(draft);
+    setDraft(null);
+    if (n === null) return; // vacío: conserva el valor anterior
+    onChange(+Math.min(max, Math.max(min, n)).toFixed(decimals));
+  };
+
+  return (
+    <TextInput
+      value={draft ?? fmt(value)}
+      placeholder={placeholder}
+      placeholderTextColor={colors.textDim}
+      keyboardType={decimals > 0 ? "decimal-pad" : "number-pad"}
+      selectTextOnFocus
+      maxLength={7}
+      onFocus={() => setDraft(fmt(value))}
+      onChangeText={(t) => {
+        const clean = t.replace(/[^0-9.,]/g, "");
+        setDraft(clean);
+        const n = parse(clean);
+        if (n !== null && n >= min && n <= max) onChange(+n.toFixed(decimals));
+      }}
+      onBlur={finish}
+      onSubmitEditing={finish}
+      style={[{ textAlign: "center", padding: 0 }, style]}
+    />
+  );
+};
 
 /** Aparece con fade + subida suave. `delay` en ms para escalonar bloques. */
 export const FadeIn: React.FC<{

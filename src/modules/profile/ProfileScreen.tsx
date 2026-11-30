@@ -14,6 +14,7 @@ import React, { useState } from "react";
 import {
   View, Text, StyleSheet, Pressable, ScrollView, Modal
 } from "react-native";
+import { NumberField } from "@/components/ui";
 import { colors, spacing, radius } from "@/theme/colors";
 import { useNavigation } from "@react-navigation/native";
 import { suggestExperience } from "./trainingProfile";
@@ -206,15 +207,15 @@ export const ProfileScreen: React.FC = () => {
 
           {/* Mediciones */}
           <Text style={styles.sectionTitle}>Mediciones</Text>
-          <EditStepper label="Edad" unit="años" value={draftAge}
+          <EditStepper label="Edad" unit="años" value={draftAge} onSet={setDraftAge} min={10} max={100}
             onDec={() => setDraftAge(Math.max(10, draftAge - 1))}
             onInc={() => setDraftAge(Math.min(100, draftAge + 1))}
           />
-          <EditStepper label="Altura" unit="cm" value={draftHeight}
+          <EditStepper label="Altura" unit="cm" value={draftHeight} onSet={setDraftHeight} min={100} max={250}
             onDec={() => setDraftHeight(draftHeight - 1)}
             onInc={() => setDraftHeight(draftHeight + 1)}
           />
-          <EditStepper label="Peso" unit="kg" value={draftWeight}
+          <EditStepper label="Peso" unit="kg" value={draftWeight} onSet={setDraftWeight} min={30} max={300} decimals={1}
             onDec={() => setDraftWeight(+(Math.max(30, draftWeight - 0.5).toFixed(1)))}
             onInc={() => setDraftWeight(+(Math.min(300, draftWeight + 0.5).toFixed(1)))}
             step="0.5"
@@ -259,6 +260,7 @@ export const ProfileScreen: React.FC = () => {
           <Text style={styles.sectionTitle}>% Grasa corporal (opcional)</Text>
           <EditStepper label="% grasa" unit={draftBodyFat === null ? "sin dato (se usa el de la báscula)" : "%"}
             value={draftBodyFat ?? 0}
+            onSet={(n) => setDraftBodyFat(n)} min={3} max={60} decimals={1}
             onDec={() => setDraftBodyFat(Math.max(3, +((draftBodyFat ?? 20) - 0.5).toFixed(1)))}
             onInc={() => setDraftBodyFat(Math.min(60, +((draftBodyFat ?? 20) + 0.5).toFixed(1)))}
             step="0.5"
@@ -334,7 +336,9 @@ const ChoiceCard: React.FC<{
 const EditStepper: React.FC<{
   label: string; unit: string; value: number; step?: string;
   onDec: () => void; onInc: () => void;
-}> = ({ label, unit, value, step = "1", onDec, onInc }) => (
+  /** Si se pasa, el número se puede escribir tocándolo. */
+  onSet?: (n: number) => void; min?: number; max?: number; decimals?: number;
+}> = ({ label, unit, value, step = "1", onDec, onInc, onSet, min = 0, max = 999, decimals = 0 }) => (
   <View style={styles.editStepperRow}>
     <View>
       <Text style={styles.editLabel}>{label}</Text>
@@ -345,7 +349,14 @@ const EditStepper: React.FC<{
         <Text style={styles.editBtn2Sign}>−</Text>
         <Text style={styles.editBtn2Step}>{step}</Text>
       </Pressable>
-      <Text style={styles.editValue}>{value}</Text>
+      {onSet ? (
+        <NumberField
+          value={value} min={min} max={max} decimals={decimals} onChange={onSet}
+          style={[styles.editValue, { borderBottomWidth: 2, borderBottomColor: colors.accent, minWidth: 72 }]}
+        />
+      ) : (
+        <Text style={styles.editValue}>{value}</Text>
+      )}
       <Pressable style={styles.editBtn2} onPress={onInc}>
         <Text style={styles.editBtn2Sign}>+</Text>
         <Text style={styles.editBtn2Step}>{step}</Text>

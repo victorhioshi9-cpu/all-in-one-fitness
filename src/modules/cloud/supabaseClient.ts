@@ -17,6 +17,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import * as Application from "expo-application";
 import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getDeviceId, getCachedDeviceId } from "./deviceIdentity";
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -55,14 +56,24 @@ export async function getSupabase(): Promise<SupabaseClient | null> {
       }
     },
     auth: {
-      persistSession: false,
-      autoRefreshToken: false
+      // v0.9: la sesión (correo/Google) se guarda en el teléfono y se renueva sola.
+      storage: AsyncStorage,
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+      flowType: "pkce"
     },
     realtime: { enabled: false }
   });
 
   await ensureDeviceContext();
   return _client;
+}
+
+/** Descarta el cliente (p. ej. tras adoptar otra identidad, porque x-device-id va fijo en los headers). */
+export function resetSupabaseClient(): void {
+  _client = null;
+  _contextReady = false;
 }
 
 /**

@@ -31,6 +31,7 @@ import { openDatabase } from "@/modules/persistence/db";
 import { initDeviceIdentity } from "@/modules/cloud/deviceIdentity";
 import { getSupabase, pingDevicePresence } from "@/modules/cloud/supabaseClient";
 import { startSyncWorker } from "@/modules/sync/syncWorker";
+import { initAuthDeepLinks } from "@/modules/cloud/accountService";
 import { audioCoach } from "@/modules/audioCoach/audioCoach";
 import { widgetBridge } from "@/modules/widget/widgetBridge";
 import { colors } from "@/theme/colors";
@@ -40,6 +41,7 @@ import { loadAppFonts } from "@/theme/fonts";
 const BEST_EFFORT_STEPS = new Set([
   "supabase",
   "startSyncWorker",
+  "authLinks",
   "audioCoach",
   "widgetBridge"
 ]);
@@ -112,6 +114,7 @@ export default function App() {
             await pingDevicePresence();
           },
         ],
+        ["authLinks", () => initAuthDeepLinks()],
         ["startSyncWorker", () => startSyncWorker()],
         ["audioCoach", () => audioCoach?.setEnabled?.(true)],
         ["widgetBridge", () => widgetBridge?.updateWidget?.()],
