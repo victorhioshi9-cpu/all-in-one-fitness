@@ -1,4 +1,4 @@
-export default ({ config }) => ({
+module.exports = ({ config }) => ({
   ...config,
   name: "All-in-One Fitness",
   slug: "all-in-one-fitness",
@@ -50,7 +50,6 @@ export default ({ config }) => ({
     ],
     "expo-file-system",
     [
-      // Comandos de voz del coach (v0.8). Requiere: npm install expo-speech-recognition@sdk-51
       "expo-speech-recognition",
       {
         microphonePermission: "Permite usar el micrófono para controlar el contador con tu voz durante el entreno.",
