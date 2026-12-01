@@ -1,0 +1,327 @@
+/**
+ * ScaleScreen.tsx
+ * ----------------------------------------------------------------------------
+ * Pantalla de conexión a la báscula Xiaomi S400 por Bluetooth.
+ *
+ * Flujo:
+ * 1. Usuario pone email + password de Mi Cloud
+ * 2. App obtiene el token BLE de la báscula
+ * 3. App escanea y conecta a la S400 por Bluetooth
+ * 4. Usuario se sube a la báscula
+ * 5. App muestra peso en tiempo real + composición corporal completa
+ */
+
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import {
+  View, Text, StyleSheet, Pressable, TextInput, ScrollView,
+  ActivityIndicator, Alert, AppState
+} from "react-native";
+import { BleManager, State as BluetoothState } from "react-native-ble-plx";
+import { colors, spacing, radius } from "@/theme/colors";
+import { loginMiCloudAndGetToken } from "./miCloudLogin";
+import { findScale, connectAndAuth, disconnect, type S400Connection } from "./s400Auth";
+import { parseLiveFrame, parseFinalFrame, type S400Event, type S400BodyComposition } from "./s400Parser";
+import { useSettingsStore } from "@/store/settingsStore";
+
+type ConnectionState = "idle" | "logging_in" | "scanning" | "connecting" | "connected" | "measuring" | "done";
+
+export const ScaleScreen: React.FC = () => {
+  const [state, setState] = useState<ConnectionState>("idle");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [liveWeight, setLiveWeight] = useState<number | null>(null);
+  const [stable, setStable] = useState(false);
+  const [bodyData, setBodyData] = useState<S400BodyComposition | null>(null);
+  const [bleSupported, setBleSupported] = useState(true);
+
+  const managerRef = useRef<BleManager | null>(null);
+  const connRef = useRef<S400Connection | null>(null);
+  const { heightCm, weightKg, ageYears, gender } = useSettingsStore();
+
+  useEffect(() => {
+    managerRef.current = new BleManager();
+    managerRef.current.state().then(s => {
+      setBleSupported(s === BluetoothState.PoweredOn);
+    });
+
+    return () => {
+      if (connRef.current) disconnect(connRef.current);
+      managerRef.current?.destroy();
+    };
+  }, []);
+
+  const handleConnect = async () => {
+    if (!email.trim() || !password.trim()) {
+      Alert.alert("Faltan datos", "Pon tu email y password de Mi Cloud (cuenta Xiaomi)");
+      return;
+    }
+
+    setError(null);
+    setBodyData(null);
+    setLiveWeight(null);
+
+    try {
+      // 1. Login en Mi Cloud
+      setState("logging_in");
+      const tokenInfo = await loginMiCloudAndGetToken(email, password);
+      console.log("[Scale] Token obtenido para", tokenInfo.modelName);
+
+      // 2. Escanear báscula
+      setState("scanning");
+      const manager = managerRef.current!;
+      const device = await findScale(manager);
+
+      if (!device) {
+        setError("No se encontró la báscula S400 por Bluetooth. Enciéndela y acércate.");
+        setState("idle");
+        return;
+      }
+
+      console.log("[Scale] Báscula encontrada:", device.name || device.id);
+
+      // 3. Conectar y autenticar
+      setState("connecting");
+      const conn = await connectAndAuth(manager, device, tokenInfo.token);
+      connRef.current = conn;
+
+      // 4. Escuchar datos
+      setState("connected");
+      setLiveWeight(0);
+
+      // TODO: Suscribirse a notificaciones BLE reales cuando el crypto
+      // esté implementado. Por ahora mostramos la UI de medición.
+
+      // Simulación temporal mientras se implementa el crypto completo:
+      Alert.alert(
+        "Conectado a S400",
+        "La báscula está conectada. Sube para medir.\n\n" +
+        "Nota: La lectura en tiempo real requiere el módulo de " +
+        "desencriptación que está en desarrollo. " +
+        "Los datos completos llegarán cuando se complete.",
+        [{ text: "OK" }]
+      );
+
+      setState("measuring");
+
+    } catch (err: any) {
+      setError(err?.message || "Error conectando a la báscula");
+      setState("idle");
+    }
+  };
+
+  const handleDisconnect = () => {
+    if (connRef.current) {
+      disconnect(connRef.current);
+      connRef.current = null;
+    }
+    setState("idle");
+    setLiveWeight(null);
+    setBodyData(null);
+  };
+
+  return (
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+      <Text style={styles.title}>⚖️ Báscula Xiaomi S400</Text>
+      <Text style={styles.subtitle}>Conexión Bluetooth directa — datos reales de composición corporal</Text>
+
+      {/* Estado de Bluetooth */}
+      <View style={[styles.statusBox, { borderColor: bleSupported ? colors.ok : colors.error }]}>
+        <Text style={styles.statusText}>
+          {bleSupported ? "✅ Bluetooth activado" : "❌ Activa Bluetooth en tu teléfono"}
+        </Text>
+      </View>
+
+      {/* Formulario de login (solo si no está conectado) */}
+      {state === "idle" && (
+        <View style={styles.formBox}>
+          <Text style={styles.formTitle}>Cuenta Xiaomi (Mi Cloud)</Text>
+          <Text style={styles.formHint}>
+            Tu báscula debe estar vinculada en la app Mi Home con esta cuenta.
+            Usamos tu cuenta solo para obtener el token Bluetooth de la báscula.
+          </Text>
+          <TextInput
+            style={styles.input}
+            placeholder="email@ejemplo.com"
+            placeholderTextColor={colors.textMuted}
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+          <TextInput
+            style={styles.input}
+            placeholder="Password"
+            placeholderTextColor={colors.textMuted}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+          />
+          <Pressable style={styles.btnPrimary} onPress={handleConnect}>
+            <Text style={styles.btnPrimaryText}>🔍 Buscar y conectar báscula</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {/* Loading states */}
+      {(state === "logging_in" || state === "scanning" || state === "connecting") && (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.accent} />
+          <Text style={styles.loadingText}>
+            {state === "logging_in" && "Iniciando sesión en Mi Cloud..."}
+            {state === "scanning" && "Buscando báscula S400 por Bluetooth..."}
+            {state === "connecting" && "Autenticando con la báscula..."}
+          </Text>
+        </View>
+      )}
+
+      {/* Pantalla de medición */}
+      {(state === "connected" || state === "measuring") && (
+        <View style={styles.measuringBox}>
+          <Text style={styles.measuringTitle}>Sube a la báscula</Text>
+          {liveWeight !== null && (
+            <Text style={styles.weightBig}>{liveWeight.toFixed(1)} kg</Text>
+          )}
+          {stable && <Text style={styles.stableText}>✅ Medición estable</Text>}
+
+          {/* Datos de composición corporal */}
+          {bodyData && (
+            <View style={styles.bodyDataGrid}>
+              <Text style={styles.bodyDataTitle}>📊 Composición Corporal Completa</Text>
+              <View style={styles.bodyDataRow}>
+                <MetricCard emoji="⚖️" label="Peso" value={`${bodyData.weightKg.toFixed(1)} kg`} />
+                <MetricCard emoji="📊" label="IMC" value={bodyData.bmi.toFixed(1)} />
+              </View>
+              <View style={styles.bodyDataRow}>
+                <MetricCard emoji="🔥" label="% Grasa" value={`${bodyData.fatPct.toFixed(1)}%`} accent />
+                <MetricCard emoji="💧" label="% Agua" value={`${bodyData.waterPct.toFixed(1)}%`} />
+              </View>
+              <View style={styles.bodyDataRow}>
+                <MetricCard emoji="💪" label="Músculo" value={`${bodyData.muscleKg.toFixed(1)} kg`} />
+                <MetricCard emoji="🦴" label="Hueso" value={`${bodyData.boneKg.toFixed(1)} kg`} />
+              </View>
+              <View style={styles.bodyDataRow}>
+                <MetricCard emoji="🫃" label="Grasa visceral" value={`${bodyData.visceralFat}`} />
+                <MetricCard emoji="🥩" label="Proteína" value={`${bodyData.proteinPct.toFixed(1)}%`} />
+              </View>
+              <View style={styles.bodyDataRow}>
+                <MetricCard emoji="🔥" label="BMR" value={`${bodyData.bmrKcal} kcal`} />
+                <MetricCard emoji="🎂" label="Edad metab." value={`${bodyData.metabolicAge} años`} />
+              </View>
+              <View style={styles.bodyDataRow}>
+                <MetricCard emoji="⭐" label="Body Score" value={`${bodyData.bodyScore}/100`} accent />
+                <MetricCard emoji="🏃" label="Tipo cuerpo" value={bodyData.bodyType} />
+              </View>
+              <View style={styles.bodyDataRow}>
+                <MetricCard emoji="🧈" label="Masa grasa" value={`${bodyData.fatMassKg.toFixed(1)} kg`} />
+                <MetricCard emoji="🏋️" label="Masa magra" value={`${bodyData.leanMassKg.toFixed(1)} kg`} />
+              </View>
+              <View style={styles.bodyDataRow}>
+                <MetricCard emoji="⚡" label="Impedancia" value={`${bodyData.impedanceOhm} Ω`} />
+                <MetricCard emoji="⚡" label="Imp. 250kHz" value={`${bodyData.impedanceOhm250} Ω`} />
+              </View>
+            </View>
+          )}
+
+          <Pressable style={styles.btnSecondary} onPress={handleDisconnect}>
+            <Text style={styles.btnSecondaryText}>Desconectar</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {/* Error */}
+      {error && (
+        <View style={styles.errorBox}>
+          <Text style={styles.errorText}>⚠️ {error}</Text>
+        </View>
+      )}
+
+      {/* Info */}
+      <View style={styles.infoBox}>
+        <Text style={styles.infoTitle}>📋 Información</Text>
+        <Text style={styles.infoText}>
+          La S400 mide: peso, % grasa, % agua, masa muscular, masa ósea,
+          grasa visceral, proteína, BMR, edad metabólica, body score, body type
+          y masa magra. Todos son datos reales medidos por la báscula, no estimaciones.
+        </Text>
+        <Text style={styles.infoText}>
+          La báscula debe estar vinculada en Mi Home con la misma cuenta.
+          El Bluetooth del teléfono debe estar activado.
+        </Text>
+      </View>
+    </ScrollView>
+  );
+};
+
+const MetricCard: React.FC<{ emoji: string; label: string; value: string; accent?: boolean }> = ({
+  emoji, label, value, accent
+}) => (
+  <View style={[styles.metricCard, accent && { borderColor: colors.accent }]}>
+    <Text style={styles.metricEmoji}>{emoji}</Text>
+    <Text style={[styles.metricValue, accent && { color: colors.accent }]}>{value}</Text>
+    <Text style={styles.metricLabel}>{label}</Text>
+  </View>
+);
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1, backgroundColor: colors.bg },
+  container: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  title: { color: colors.bright, fontSize: 28, fontWeight: "900", marginBottom: 4 },
+  subtitle: { color: colors.textMuted, fontSize: 13, marginBottom: spacing.lg, lineHeight: 18 },
+  statusBox: {
+    backgroundColor: colors.bgCard, borderRadius: radius.md, padding: spacing.md,
+    borderWidth: 1, marginBottom: spacing.lg
+  },
+  statusText: { color: colors.bright, fontSize: 14, fontWeight: "700" },
+  formBox: {
+    backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.lg,
+    borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.lg
+  },
+  formTitle: { color: colors.bright, fontSize: 16, fontWeight: "800", marginBottom: spacing.sm },
+  formHint: { color: colors.textMuted, fontSize: 12, marginBottom: spacing.md, lineHeight: 16 },
+  input: {
+    backgroundColor: colors.bg, borderRadius: radius.sm, paddingVertical: 12,
+    paddingHorizontal: spacing.md, color: colors.bright, fontSize: 15,
+    borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.sm
+  },
+  btnPrimary: {
+    backgroundColor: colors.accent, paddingVertical: spacing.md, borderRadius: radius.md,
+    alignItems: "center", marginTop: spacing.sm
+  },
+  btnPrimaryText: { color: colors.bg, fontWeight: "800", fontSize: 15 },
+  center: { alignItems: "center", padding: spacing.xl },
+  loadingText: { color: colors.textMuted, fontSize: 14, marginTop: spacing.md, textAlign: "center" },
+  measuringBox: {
+    backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.xl,
+    borderWidth: 1, borderColor: colors.accent, alignItems: "center", marginBottom: spacing.lg
+  },
+  measuringTitle: { color: colors.bright, fontSize: 18, fontWeight: "800", marginBottom: spacing.lg },
+  weightBig: { color: colors.accent, fontSize: 56, fontWeight: "900" },
+  stableText: { color: colors.ok, fontSize: 16, fontWeight: "700", marginTop: spacing.sm },
+  bodyDataGrid: { width: "100%", marginTop: spacing.xl },
+  bodyDataTitle: { color: colors.bright, fontSize: 16, fontWeight: "800", marginBottom: spacing.md, textAlign: "center" },
+  bodyDataRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm },
+  metricCard: {
+    flex: 1, backgroundColor: colors.bg, borderRadius: radius.md, padding: spacing.md,
+    alignItems: "center", borderWidth: 1, borderColor: colors.dim
+  },
+  metricEmoji: { fontSize: 22, marginBottom: 4 },
+  metricValue: { color: colors.bright, fontSize: 18, fontWeight: "900" },
+  metricLabel: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
+  btnSecondary: {
+    backgroundColor: "rgba(255,255,255,0.06)", paddingVertical: spacing.md, borderRadius: radius.md,
+    alignItems: "center", marginTop: spacing.lg, width: "100%"
+  },
+  btnSecondaryText: { color: colors.bright, fontWeight: "700", fontSize: 14 },
+  errorBox: {
+    backgroundColor: "rgba(239,68,68,0.12)", borderRadius: radius.md, padding: spacing.md,
+    borderWidth: 1, borderColor: colors.error, marginBottom: spacing.lg
+  },
+  errorText: { color: colors.error, fontSize: 13, lineHeight: 18 },
+  infoBox: {
+    backgroundColor: colors.bgCard, borderRadius: radius.md, padding: spacing.md,
+    borderWidth: 1, borderColor: colors.dim
+  },
+  infoTitle: { color: colors.bright, fontSize: 13, fontWeight: "800", marginBottom: 6 },
+  infoText: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginBottom: 6 }
+});

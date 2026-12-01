@@ -28,6 +28,7 @@ import { RemindersScreen } from "@/modules/reminders/localNotifications";
 import { ProfileScreen } from "@/modules/profile/ProfileScreen";
 import { PlanScreen } from "@/modules/plan/PlanScreen";
 import { PhysiqueScreen } from "@/modules/physique/PhysiqueScreen";
+import { ScaleScreen } from "@/modules/scale/s400/ScaleScreen";
 import { HomeScreen } from "@/modules/home/HomeScreen";
 import { ExerciseLibraryScreen } from "@/modules/library/ExerciseLibraryScreen";
 import { ExerciseDetailScreen } from "@/modules/library/ExerciseDetailScreen";
@@ -107,6 +108,7 @@ const TabBarMoreScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     { label: "Mi plan", target: "Plan", icon: "flag-outline" },
     { label: "Readiness", target: "Readiness", icon: "pulse-outline" },
     { label: "Salud y wearables", target: "Health", icon: "heart-outline" },
+    { label: "⚖️ Báscula S400 (BLE)", target: "Scale", icon: "scale-outline" },
     { label: "Análisis físico (foto)", target: "Physique", icon: "image-outline" },
     { label: "Calendario", target: "Calendar", icon: "calendar-outline" },
     { label: "Periodización", target: "Periodization", icon: "stats-chart-outline" },
@@ -241,6 +243,7 @@ export const RootNavigator: React.FC = () => {
       <Stack.Screen name="Profile" component={ProfileScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Mi perfil" }} />
       <Stack.Screen name="Plan" component={PlanScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Mi plan" }} />
       <Stack.Screen name="Physique" component={PhysiqueScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Análisis físico" }} />
+      <Stack.Screen name="Scale" component={ScaleScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Báscula S400" }} />
       <Stack.Screen name="Calendar" component={CalendarScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Calendario" }} />
       <Stack.Screen name="Periodization" component={PeriodizationScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Periodización" }} />
       <Stack.Screen name="MealPlanner" component={MealPlannerScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Plan de comidas" }} />
