@@ -26,12 +26,19 @@ export interface S400Connection {
   frameCounter: number;
 }
 
-export async function findScale(manager: BleManager): Promise<any | null> {
+export async function findScale(manager: BleManager, mac?: string): Promise<any | null> {
+  const wantedMac = mac ? mac.replace(/[^0-9a-f]/gi, "").toUpperCase() : "";
   return new Promise((resolve) => {
     let found = false;
     manager.startDeviceScan([SERVICE_UUID], { allowDuplicates: false }, (error, device) => {
       if (error) { console.warn("[S400] scan error:", error.message); return; }
-      if (device?.name?.includes("S400") || device?.localName?.includes("S400") ||
+      if (device) {
+        console.log("[S400] visto:", device.id, device.name || device.localName || "(sin nombre)");
+      }
+      const deviceMac = (device?.id || "").replace(/[^0-9a-f]/gi, "").toUpperCase();
+      const byMac = wantedMac.length === 12 && deviceMac === wantedMac;
+      if (byMac ||
+          device?.name?.includes("S400") || device?.localName?.includes("S400") ||
           device?.name?.includes("Mi Scale") || device?.localName?.includes("Mi Scale")) {
         if (!found) { found = true; manager.stopDeviceScan(); resolve(device); }
       }
