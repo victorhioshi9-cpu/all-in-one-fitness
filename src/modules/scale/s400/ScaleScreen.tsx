@@ -4,8 +4,8 @@
  * Pantalla de conexión a la báscula Xiaomi S400 por Bluetooth.
  *
  * Flujo:
- * 1. Usuario pone email + password de Mi Cloud
- * 2. App obtiene el token BLE de la báscula
+ * 1. Usuario pega el token BLE de la báscula (se guarda cifrado en el teléfono)
+ * 2. App valida el token
  * 3. App escanea y conecta a la S400 por Bluetooth
  * 4. Usuario se sube a la báscula
  * 5. App muestra peso en tiempo real + composición corporal completa
@@ -18,17 +18,20 @@ import {
 } from "react-native";
 import { BleManager, State as BluetoothState } from "react-native-ble-plx";
 import { colors, spacing, radius } from "@/theme/colors";
-import { loginMiCloudAndGetToken } from "./miCloudLogin";
+import * as SecureStore from "expo-secure-store";
 import { findScale, connectAndAuth, disconnect, type S400Connection } from "./s400Auth";
 import { parseLiveFrame, parseFinalFrame, type S400Event, type S400BodyComposition } from "./s400Parser";
 import { useSettingsStore } from "@/store/settingsStore";
 
 type ConnectionState = "idle" | "logging_in" | "scanning" | "connecting" | "connected" | "measuring" | "done";
 
+const TOKEN_KEY = "s400_ble_token";
+const MAC_KEY = "s400_mac";
+
 export const ScaleScreen: React.FC = () => {
   const [state, setState] = useState<ConnectionState>("idle");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [bleToken, setBleToken] = useState("");
+  const [scaleMac, setScaleMac] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [liveWeight, setLiveWeight] = useState<number | null>(null);
   const [stable, setStable] = useState(false);
@@ -38,6 +41,15 @@ export const ScaleScreen: React.FC = () => {
   const managerRef = useRef<BleManager | null>(null);
   const connRef = useRef<S400Connection | null>(null);
   const { heightCm, weightKg, ageYears, gender } = useSettingsStore();
+
+  useEffect(() => {
+    SecureStore.getItemAsync(TOKEN_KEY)
+      .then(saved => { if (saved) setBleToken(saved); })
+      .catch(() => {});
+    SecureStore.getItemAsync(MAC_KEY)
+      .then(saved => { if (saved) setScaleMac(saved); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     managerRef.current = new BleManager();
@@ -52,25 +64,29 @@ export const ScaleScreen: React.FC = () => {
   }, []);
 
   const handleConnect = async () => {
-    if (!email.trim() || !password.trim()) {
-      Alert.alert("Faltan datos", "Pon tu email y password de Mi Cloud (cuenta Xiaomi)");
+    const cleanToken = bleToken.replace(/[\s:-]/g, "").toLowerCase();
+    if (!/^[0-9a-f]{24,64}$/.test(cleanToken) || cleanToken.length % 2 !== 0) {
+      Alert.alert(
+        "Token inválido",
+        "El token debe ser texto hexadecimal (solo 0-9 y a-f), normalmente de 24 caracteres."
+      );
       return;
     }
+    SecureStore.setItemAsync(TOKEN_KEY, cleanToken).catch(() => {});
+    SecureStore.setItemAsync(MAC_KEY, scaleMac.trim()).catch(() => {});
 
     setError(null);
     setBodyData(null);
     setLiveWeight(null);
 
     try {
-      // 1. Login en Mi Cloud
-      setState("logging_in");
-      const tokenInfo = await loginMiCloudAndGetToken(email, password);
-      console.log("[Scale] Token obtenido para", tokenInfo.modelName);
+      // 1. Token BLE ingresado por el usuario
+      const tokenInfo = { token: cleanToken };
 
       // 2. Escanear báscula
       setState("scanning");
       const manager = managerRef.current!;
-      const device = await findScale(manager);
+      const device = await findScale(manager, scaleMac);
 
       if (!device) {
         setError("No se encontró la báscula S400 por Bluetooth. Enciéndela y acércate.");
@@ -135,27 +151,29 @@ export const ScaleScreen: React.FC = () => {
       {/* Formulario de login (solo si no está conectado) */}
       {state === "idle" && (
         <View style={styles.formBox}>
-          <Text style={styles.formTitle}>Cuenta Xiaomi (Mi Cloud)</Text>
+          <Text style={styles.formTitle}>Token Bluetooth de la báscula</Text>
           <Text style={styles.formHint}>
-            Tu báscula debe estar vinculada en la app Mi Home con esta cuenta.
-            Usamos tu cuenta solo para obtener el token Bluetooth de la báscula.
+            Pega el token de tu S400 (texto hexadecimal, normalmente 24 caracteres).
+            Se obtiene una sola vez con Xiaomi-Cloud-Tokens-Extractor y queda guardado
+            cifrado en tu teléfono. La báscula debe estar vinculada en Mi Home.
           </Text>
           <TextInput
             style={styles.input}
-            placeholder="email@ejemplo.com"
+            placeholder="a1b2c3d4e5f6a7b8c9d0e1f2"
             placeholderTextColor={colors.textMuted}
-            value={email}
-            onChangeText={setEmail}
+            value={bleToken}
+            onChangeText={setBleToken}
             autoCapitalize="none"
-            keyboardType="email-address"
+            autoCorrect={false}
           />
           <TextInput
             style={styles.input}
-            placeholder="Password"
+            placeholder="MAC de la báscula (opcional) E8:4A:54:85:C5:5D"
             placeholderTextColor={colors.textMuted}
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
+            value={scaleMac}
+            onChangeText={setScaleMac}
+            autoCapitalize="characters"
+            autoCorrect={false}
           />
           <Pressable style={styles.btnPrimary} onPress={handleConnect}>
             <Text style={styles.btnPrimaryText}>🔍 Buscar y conectar báscula</Text>
