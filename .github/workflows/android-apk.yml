@@ -41,7 +41,7 @@ jobs:
       - name: Ensure android project exists
         run: |
           if [ ! -d "android" ]; then
-            npx expo prebuild --platform android --non-interactive
+            CI=1 npx expo prebuild --platform android
           fi
 
       - name: Build release APK
