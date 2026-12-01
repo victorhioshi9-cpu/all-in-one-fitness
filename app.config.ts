@@ -1,4 +1,4 @@
-export default ({ config }) => ({
+export default ({ config }: any) => ({
   ...config,
   name: "All-in-One Fitness",
   slug: "all-in-one-fitness",
