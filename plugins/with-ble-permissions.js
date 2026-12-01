@@ -24,7 +24,7 @@ module.exports = function withBlePermissions(config) {
     $["uses-permission"] = usesPermissionArray;
 
     let added = 0;
-    for (const perm of BLE_PERMISSIONS {
+    for (const perm of BLE_PERMISSIONS) {
       const alreadyExists = usesPermissionArray.some(
         (p) => p?.$?.["android:name"] === perm
       );
