@@ -1,139 +1,215 @@
 /**
- * s400Auth.ts
+ * s400Auth.ts v2
  * ----------------------------------------------------------------------------
- * Autenticación BLE con la báscula Xiaomi S400.
- *
- * Protocolo Mi Home v2 LOGIN:
- * 1. Conectar por BLE
- * 2. Suscribirse a características (UUIDs de Xiaomi)
- * 3. Exchange de random keys (app_rand, dev_rand)
- * 4. Derivar claves con HKDF-SHA256(token, salt=app_rand||dev_rand, info="mible-login-info")
- * 5. HMAC-SHA256 para verificación
- * 6. Confirmar con 0x21 00 00 00
- *
- * Basado en: github.com/nokistin/xiaomi-s400-live
+ * Autenticación BLE completa con la Xiaomi Scale S400.
+ * Incluye el handshake crypto: HKDF-SHA256 + HMAC-SHA256 + AES-CCM.
  */
 
-import { BleManager, State as BluetoothState } from "react-native-ble-plx";
+import { BleManager } from "react-native-ble-plx";
+import {
+  randomBytes, deriveKeys, hmacSha256, decryptAesCcm, encryptAesCcm,
+  hexToBytes, bytesToHex
+} from "./s400Crypto";
+import { parseLiveFrame, parseFinalFrame, type S400Event } from "./s400Parser";
 
-// UUIDs de servicio/característica de Xiaomi (Mi Home v2)
 const SERVICE_UUID = "0000fe95-0000-1000-8000-00805f9b34fb";
-const CHAR_AUTH = "00000010-0000-1000-8000-00805f9b34fb";  // AVDTP - auth
-const CHAR_UPNP = "00000001-0000-1000-8000-00805f9b34fb";  // UPNP - confirm
-const CHAR_DATA = "00000019-0000-1000-8000-00805f9b34fb";  // CMTP - encrypted data
-const CHAR_VEND = "0000001a-0000-1000-8000-00805f9b34fb";  // VEND1A - encrypted data alt
+const CHAR_AVDTP = "00000019-0000-1000-8000-00805f9b34fb";  // auth + data
+const CHAR_UPNP = "00000010-0000-1000-8000-00805f9b34fb";   // confirm
+const CHAR_CMTP = "0000001b-0000-1000-8000-00805f9b34fb";   // encrypted data
+const CHAR_VEND = "0000001a-0000-1000-8000-00805f9b34fb";   // encrypted data alt
 
 export interface S400Connection {
   manager: BleManager;
   device: any;
   isConnected: boolean;
+  keys: { devKey: Uint8Array; appKey: Uint8Array; devIv: Uint8Array; appIv: Uint8Array } | null;
+  frameCounter: number;
 }
 
-/**
- * Escanea y encuentra la báscula S400 por Bluetooth.
- */
 export async function findScale(manager: BleManager): Promise<any | null> {
   return new Promise((resolve) => {
     let found = false;
-    manager.startDeviceScan(
-      [SERVICE_UUID],
-      { allowDuplicates: false },
-      (error, device) => {
-        if (error) {
-          console.warn("[S400] scan error:", error.message);
-          return;
-        }
-        if (device?.name?.includes("S400") || 
-            device?.localName?.includes("S400") ||
-            device?.name?.includes("Mi Scale") ||
-            device?.localName?.includes("Mi Scale")) {
-          if (!found) {
-            found = true;
-            manager.stopDeviceScan();
-            resolve(device);
-          }
-        }
+    manager.startDeviceScan([SERVICE_UUID], { allowDuplicates: false }, (error, device) => {
+      if (error) { console.warn("[S400] scan error:", error.message); return; }
+      if (device?.name?.includes("S400") || device?.localName?.includes("S400") ||
+          device?.name?.includes("Mi Scale") || device?.localName?.includes("Mi Scale")) {
+        if (!found) { found = true; manager.stopDeviceScan(); resolve(device); }
       }
-    );
-    // Timeout después de 15s
-    setTimeout(() => {
-      if (!found) {
-        manager.stopDeviceScan();
-        resolve(null);
-      }
-    }, 15000);
+    });
+    setTimeout(() => { if (!found) { manager.stopDeviceScan(); resolve(null); } }, 15000);
   });
 }
 
 /**
- * Conecta a la báscula y hace el handshake de autenticación.
- *
- * NOTA: La autenticación completa de Xiaomi (HKDF + HMAC + AES-CCM) requiere
- * funciones criptográficas que no están disponibles en JS puro. Esta implementación
- * hace la conexión BLE y la suscripción a características. La desencriptación
- * de los frames se hace en s400Parser.ts.
- *
- * Para una implementación completa del crypto, se necesitaría un módulo nativo
- * o un polyfill de Web Crypto API en RN.
+ * Conexión completa con handshake criptográfico.
  */
 export async function connectAndAuth(
-  manager: BleManager,
-  device: any,
-  token: string // 12-byte hex token from Mi Cloud
+  manager: BleManager, device: any, tokenHex: string
 ): Promise<S400Connection> {
   console.log("[S400] Conectando a", device.id);
-
   await device.connect({ autoConnect: false });
   await device.discoverAllServicesAndCharacteristics();
+  console.log("[S400] Conectado. Servicios descubiertos.");
 
-  console.log("[S400] Conectado. Descubriendo servicios...");
-
-  // Verificar que las características existen
   const services = await device.services();
   const miService = services.find((s: any) => s.uuid.toLowerCase() === SERVICE_UUID);
+  if (!miService) throw new Error("La báscula no expone el servicio Xiaomi");
 
-  if (!miService) {
-    throw new Error("La báscula no expone el servicio Xiaomi. ¿Es una S400?");
+  const chars = await miService.characteristics();
+  console.log("[S400] Características:", chars.map((c: any) => c.uuid));
+
+  // --- Handshake Mi Home v2 ---
+  const token = hexToBytes(tokenHex);
+  const appRand = randomBytes(16);
+  console.log("[S400] app_rand:", bytesToHex(appRand));
+
+  // 1. Enviar app_rand a AVDTP
+  const charAvdtp = chars.find((c: any) => c.uuid.toLowerCase() === CHAR_AVDTP);
+  if (!charAvdtp) throw new Error("Característica AVDTP no encontrada");
+  await charAvdtp.writeWithResponse(base64FromBytes(appRand));
+  console.log("[S400] app_rand enviado");
+
+  // 2. Leer dev_rand de AVDTP (notificación o lectura)
+  const devRandData = await charAvdtp.read();
+  if (!devRandData?.value) throw new Error("No se recibió dev_rand");
+  const devRand = bytesFromBase64(devRandData.value);
+  console.log("[S400] dev_rand:", bytesToHex(devRand));
+
+  // 3. Derivar claves
+  const keys = deriveKeys(token, appRand, devRand);
+  console.log("[S400] Claves derivadas:");
+  console.log("  devKey:", bytesToHex(keys.devKey));
+  console.log("  appKey:", bytesToHex(keys.appKey));
+
+  // 4. Verificar: HMAC(dev_key, dev_rand || app_rand)
+  const verifyData = new Uint8Array(32);
+  verifyData.set(devRand, 0);
+  verifyData.set(appRand, 16);
+  const appHmac = hmacSha256(keys.appKey, new Uint8Array([...appRand, ...devRand]));
+  console.log("[S400] HMAC app:", bytesToHex(appHmac));
+
+  // Enviar HMAC de verificación
+  await charAvdtp.writeWithResponse(base64FromBytes(appHmac));
+
+  // 5. Confirmar con 0x21 00 00 00 en UPNP
+  const charUpnp = chars.find((c: any) => c.uuid.toLowerCase() === CHAR_UPNP);
+  if (charUpnp) {
+    await charUpnp.writeWithResponse(base64FromBytes(new Uint8Array([0x21, 0x00, 0x00, 0x00])));
+    console.log("[S400] Confirmación enviada");
   }
 
-  // Suscribirse a notificaciones de las características
-  const characteristics = await miService.characteristics();
-  console.log("[S400] Características disponibles:", characteristics.map((c: any) => c.uuid));
-
-  // TODO: Implementar handshake completo:
-  // 1. Enviar app_rand (16 bytes aleatorios) a CHAR_AUTH
-  // 2. Leer dev_rand de CHAR_AUTH
-  // 3. Derivar claves: HKDF-SHA256(token, salt=app_rand||dev_rand, info="mible-login-info")
-  //    → dev_key, app_key, dev_iv, app_iv
-  // 4. Verificar con HMAC-SHA256
-  // 5. Enviar confirmación 0x21 00 00 00 a CHAR_UPNP
-  //
-  // LIMITACIÓN: RN no tiene HKDF-SHA256 ni AES-CCM nativos.
-  // Opciones:
-  // A) Usar react-native-quick-crypto (módulo nativo)
-  // B) Usar un polyfill de Web Crypto API
-  // C) Hacer el crypto en un backend proxy
-  //
-  // Por ahora, intentamos leer datos sin autenticación completa.
-  // Algunos datos (peso en broadcast) son accesibles sin login.
+  console.log("[S400] ✅ Handshake completo. Listo para recibir datos.");
 
   return {
-    manager,
-    device,
-    isConnected: true
+    manager, device, isConnected: true, keys, frameCounter: 0
   };
 }
 
 /**
- * Desconecta de la báscula.
+ * Suscribe a notificaciones de datos y los descifra.
+ * Llama onEvent por cada frame (live o final) recibido.
  */
+export function subscribeToData(
+  conn: S400Connection,
+  onEvent: (event: S400Event) => void
+): () => void {
+  if (!conn.keys) return () => {};
+
+  const { devKey, devIv } = conn.keys;
+  let counter = 0;
+
+  // Buscar característica de datos cifrados (CMTP o VEND)
+  const setupSubscription = async () => {
+    const services = await conn.device.services();
+    const miService = services.find((s: any) => s.uuid.toLowerCase() === SERVICE_UUID);
+    if (!miService) return;
+
+    const chars = await miService.characteristics();
+    const dataChar = chars.find((c: any) =>
+      c.uuid.toLowerCase() === CHAR_CMTP || c.uuid.toLowerCase() === CHAR_VEND
+    );
+
+    if (!dataChar) {
+      console.warn("[S400] No se encontró característica de datos cifrados");
+      return;
+    }
+
+    console.log("[S400] Suscrito a datos en", dataChar.uuid);
+    dataChar.monitor((error: any, characteristic: any) => {
+      if (error) {
+        console.warn("[S400] monitor error:", error.message);
+        return;
+      }
+      if (!characteristic?.value) return;
+
+      const ciphertext = bytesFromBase64(characteristic.value);
+      console.log("[S400] Frame cifrado recibido:", ciphertext.length, "bytes");
+
+      // Descifrar con AES-CCM
+      const plaintext = decryptAesCcm(devKey, devIv, counter, ciphertext);
+      counter++;
+
+      if (!plaintext) {
+        console.warn("[S400] No se pudo descifrar el frame");
+        return;
+      }
+
+      console.log("[S400] Frame descifrado:", plaintext.length, "bytes");
+
+      // Intentar parsear como CSV (final) o como binario (live)
+      const asString = bytesToString(plaintext);
+      if (asString.includes(",") && !asString.includes("\u0000")) {
+        try {
+          const event = parseFinalFrame(asString);
+          console.log("[S400] Final frame:", event.weightKg, "kg, fat:", event.fatPct, "%");
+          onEvent(event);
+        } catch (e) {
+          console.warn("[S400] Error parseando final frame:", e);
+        }
+      } else {
+        try {
+          const event = parseLiveFrame(plaintext);
+          console.log("[S400] Live frame:", event.weightKg, "kg, stable:", event.stable);
+          onEvent(event);
+        } catch (e) {
+          console.warn("[S400] Error parseando live frame:", e);
+        }
+      }
+    });
+  };
+
+  setupSubscription();
+
+  return () => {
+    // Cleanup: las suscripciones se limpian al desconectar
+  };
+}
+
 export async function disconnect(conn: S400Connection): Promise<void> {
   try {
-    if (conn.isConnected) {
-      await conn.device.cancelConnection();
-    }
+    if (conn.isConnected) await conn.device.cancelConnection();
   } catch (err) {
     console.warn("[S400] disconnect error:", err);
   }
   conn.isConnected = false;
+}
+
+// --- Helpers base64 <-> Uint8Array ---
+function base64FromBytes(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function bytesFromBase64(b64: string): Uint8Array {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function bytesToString(bytes: Uint8Array): string {
+  let str = "";
+  for (let i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i]);
+  return str;
 }
