@@ -118,7 +118,11 @@ export const ScaleScreen: React.FC = () => {
       const device = await findScale(manager, scaleMac);
 
       if (!device) {
-        setError("No se encontró la báscula S400 por Bluetooth. Enciéndela y acércate.");
+        setError(
+          "No se encontró la báscula por Bluetooth. Súbete a ella para despertarla " +
+          "y vuelve a intentar sin bajarte hasta que conecte. Revisa el log (mariquita): " +
+          "las líneas [S400] visto: muestran qué dispositivos detecta el teléfono."
+        );
         setState("idle");
         return;
       }
