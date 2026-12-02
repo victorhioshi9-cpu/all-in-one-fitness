@@ -26,24 +26,62 @@ export interface S400Connection {
   frameCounter: number;
 }
 
+const SCALE_NAME_HINTS = ["s400", "mi scale", "body composition", "ms104", "yunmai", "xmtzc"];
+const SCAN_TIMEOUT_MS = 30000;
+
+/**
+ * Escanea sin filtro de UUID (muchos dispositivos Xiaomi anuncian el servicio
+ * FE95 como "service data" y el filtro de Android los descartaría) y elige la
+ * báscula por MAC o por nombre. Rechaza si el escaneo falla (permisos, etc.).
+ */
 export async function findScale(manager: BleManager, mac?: string): Promise<any | null> {
   const wantedMac = mac ? mac.replace(/[^0-9a-f]/gi, "").toUpperCase() : "";
-  return new Promise((resolve) => {
-    let found = false;
-    manager.startDeviceScan([SERVICE_UUID], { allowDuplicates: false }, (error, device) => {
-      if (error) { console.warn("[S400] scan error:", error.message); return; }
-      if (device) {
-        console.log("[S400] visto:", device.id, device.name || device.localName || "(sin nombre)");
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const seen = new Set<string>();
+    const finish = (fn: () => void) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      manager.stopDeviceScan();
+      fn();
+    };
+
+    const timer = setTimeout(() => {
+      finish(() => {
+        console.warn(`[S400] Escaneo terminado: ${seen.size} dispositivos vistos, ninguno coincide`);
+        resolve(null);
+      });
+    }, SCAN_TIMEOUT_MS);
+
+    manager.startDeviceScan(
+      null,
+      { allowDuplicates: true, scanMode: 2 /* ScanMode.LowLatency */ },
+      (error, device) => {
+        if (error) {
+          console.warn("[S400] scan error:", error.message);
+          finish(() => reject(new Error(`Error de escaneo Bluetooth: ${error.message}`)));
+          return;
+        }
+        if (!device) return;
+
+        const name = device.name || device.localName || "";
+        if (!seen.has(device.id)) {
+          seen.add(device.id);
+          console.log("[S400] visto:", device.id, name || "(sin nombre)", "rssi", device.rssi);
+        }
+
+        const deviceMac = (device.id || "").replace(/[^0-9a-f]/gi, "").toUpperCase();
+        const byMac = wantedMac.length === 12 && deviceMac === wantedMac;
+        const lower = name.toLowerCase();
+        const byName = SCALE_NAME_HINTS.some(h => lower.includes(h));
+
+        if (byMac || byName) {
+          console.log("[S400] Báscula encontrada:", device.id, name, byMac ? "(por MAC)" : "(por nombre)");
+          finish(() => resolve(device));
+        }
       }
-      const deviceMac = (device?.id || "").replace(/[^0-9a-f]/gi, "").toUpperCase();
-      const byMac = wantedMac.length === 12 && deviceMac === wantedMac;
-      if (byMac ||
-          device?.name?.includes("S400") || device?.localName?.includes("S400") ||
-          device?.name?.includes("Mi Scale") || device?.localName?.includes("Mi Scale")) {
-        if (!found) { found = true; manager.stopDeviceScan(); resolve(device); }
-      }
-    });
-    setTimeout(() => { if (!found) { manager.stopDeviceScan(); resolve(null); } }, 15000);
+    );
   });
 }
 
