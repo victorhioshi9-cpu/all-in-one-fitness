@@ -12,14 +12,11 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import {
-  View, Text, StyleSheet, Pressable, TextInput, ScrollView,
-  ActivityIndicator, Alert, AppState
-} from "react-native";
+import { View, Text, StyleSheet, Pressable, TextInput, ScrollView, ActivityIndicator, Alert, AppState, PermissionsAndroid, Platform } from "react-native";
 import { BleManager, State as BluetoothState } from "react-native-ble-plx";
 import { colors, spacing, radius } from "@/theme/colors";
 import * as SecureStore from "expo-secure-store";
-import { findScale, connectAndAuth, disconnect, type S400Connection } from "./s400Auth";
+import { findScale, connectAndAuth, subscribeToData, disconnect, type S400Connection } from "./s400Auth";
 import { parseLiveFrame, parseFinalFrame, type S400Event, type S400BodyComposition } from "./s400Parser";
 import { useSettingsStore } from "@/store/settingsStore";
 
@@ -27,6 +24,22 @@ type ConnectionState = "idle" | "logging_in" | "scanning" | "connecting" | "conn
 
 const TOKEN_KEY = "s400_ble_token";
 const MAC_KEY = "s400_mac";
+
+/** Pide en tiempo de ejecución los permisos Bluetooth que exige Android. */
+async function ensureBlePermissions(): Promise<boolean> {
+  if (Platform.OS !== "android") return true;
+  const api = Number(Platform.Version);
+  const perms =
+    api >= 31
+      ? [
+          PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
+        ]
+      : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
+  const result = await PermissionsAndroid.requestMultiple(perms);
+  return perms.every(p => result[p] === PermissionsAndroid.RESULTS.GRANTED);
+}
 
 export const ScaleScreen: React.FC = () => {
   const [state, setState] = useState<ConnectionState>("idle");
@@ -40,6 +53,7 @@ export const ScaleScreen: React.FC = () => {
 
   const managerRef = useRef<BleManager | null>(null);
   const connRef = useRef<S400Connection | null>(null);
+  const unsubRef = useRef<(() => void) | null>(null);
   const { heightCm, weightKg, ageYears, gender } = useSettingsStore();
 
   useEffect(() => {
@@ -49,6 +63,13 @@ export const ScaleScreen: React.FC = () => {
     SecureStore.getItemAsync(MAC_KEY)
       .then(saved => { if (saved) setScaleMac(saved); })
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      unsubRef.current?.();
+      if (connRef.current) disconnect(connRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -69,6 +90,14 @@ export const ScaleScreen: React.FC = () => {
       Alert.alert(
         "Token inválido",
         "El token debe ser texto hexadecimal (solo 0-9 y a-f), normalmente de 24 caracteres."
+      );
+      return;
+    }
+    const permsOk = await ensureBlePermissions();
+    if (!permsOk) {
+      setError(
+        "Faltan permisos. Ve a Ajustes → Apps → esta app → Permisos y permite " +
+        "'Dispositivos cercanos' (y Ubicación). Luego vuelve a intentar."
       );
       return;
     }
@@ -101,24 +130,23 @@ export const ScaleScreen: React.FC = () => {
       const conn = await connectAndAuth(manager, device, tokenInfo.token);
       connRef.current = conn;
 
-      // 4. Escuchar datos
-      setState("connected");
-      setLiveWeight(0);
-
-      // TODO: Suscribirse a notificaciones BLE reales cuando el crypto
-      // esté implementado. Por ahora mostramos la UI de medición.
-
-      // Simulación temporal mientras se implementa el crypto completo:
-      Alert.alert(
-        "Conectado a S400",
-        "La báscula está conectada. Sube para medir.\n\n" +
-        "Nota: La lectura en tiempo real requiere el módulo de " +
-        "desencriptación que está en desarrollo. " +
-        "Los datos completos llegarán cuando se complete.",
-        [{ text: "OK" }]
-      );
-
+      // 4. Escuchar datos en vivo y resultado final
       setState("measuring");
+      setLiveWeight(0);
+      setStable(false);
+      unsubRef.current?.();
+      unsubRef.current = subscribeToData(conn, (event: S400Event) => {
+        if (event.type === "live") {
+          setLiveWeight(event.weightKg);
+          setStable(event.stable);
+        } else {
+          // El parser usa 1.70 m fijo; recalculamos el IMC con tu estatura.
+          const hM = heightCm > 0 ? heightCm / 100 : 1.7;
+          setLiveWeight(event.weightKg);
+          setStable(true);
+          setBodyData({ ...event, bmi: event.weightKg / (hM * hM) });
+        }
+      });
 
     } catch (err: any) {
       setError(err?.message || "Error conectando a la báscula");
@@ -127,6 +155,8 @@ export const ScaleScreen: React.FC = () => {
   };
 
   const handleDisconnect = () => {
+    unsubRef.current?.();
+    unsubRef.current = null;
     if (connRef.current) {
       disconnect(connRef.current);
       connRef.current = null;
