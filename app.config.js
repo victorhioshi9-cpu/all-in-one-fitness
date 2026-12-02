@@ -7,9 +7,12 @@ module.exports = ({ config }) => ({
   icon: "./assets/icon.png",
   scheme: "aiofitness",
   userInterfaceStyle: "dark",
+  backgroundColor: "#0a0607",
+  androidStatusBar: { backgroundColor: "#0a0607", barStyle: "light-content" },
   newArchEnabled: true,
   android: {
     package: "com.aiofitness.coach",
+    backgroundColor: "#0a0607",
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
       backgroundColor: "#140808"

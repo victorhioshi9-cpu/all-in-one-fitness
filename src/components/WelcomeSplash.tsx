@@ -47,6 +47,21 @@ const GradientText: React.FC<{ text: string; style: any }> = ({ text, style }) =
   );
 };
 
+/** Si el video lanza un error al dibujarse, lo contiene y avisa para mostrar el casco estático. */
+class VideoBoundary extends React.Component<{ onFail: () => void; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: any) {
+    console.warn("[WelcomeSplash] el video falló al dibujarse:", e?.message || e);
+    this.props.onFail();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
 export const WelcomeSplash: React.FC<{ ready: boolean; onDone: () => void }> = ({ ready, onDone }) => {
   const { width, height } = useWindowDimensions();
   const [elapsed, setElapsed] = useState(false);
@@ -122,18 +137,20 @@ export const WelcomeSplash: React.FC<{ ready: boolean; onDone: () => void }> = (
         {/* Fondo: video del casco ardiendo (o casco estático si falla) */}
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: videoA }]} pointerEvents="none">
           {!videoFailed ? (
-            <Video
-              source={require("../../assets/video/titan_intro.mp4")}
-              style={StyleSheet.absoluteFill}
-              resizeMode={ResizeMode.COVER}
-              shouldPlay
-              isLooping
-              isMuted
-              onError={(e) => {
-                console.warn("[WelcomeSplash] video falló:", e);
-                setVideoFailed(true);
-              }}
-            />
+            <VideoBoundary onFail={() => setVideoFailed(true)}>
+              <Video
+                source={require("../../assets/video/titan_intro.mp4")}
+                style={StyleSheet.absoluteFill}
+                resizeMode={ResizeMode.COVER}
+                shouldPlay
+                isLooping
+                isMuted
+                onError={(e) => {
+                  console.warn("[WelcomeSplash] video falló:", e);
+                  setVideoFailed(true);
+                }}
+              />
+            </VideoBoundary>
           ) : (
             <View style={[styles.fallback, { top: height * 0.355 - 95 }]}>
               <Image source={require("../../assets/icon.png")} style={styles.fallbackLogo} resizeMode="contain" />

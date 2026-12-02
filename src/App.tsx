@@ -90,7 +90,7 @@ class ScreenErrorBoundary extends React.Component<
   }
 }
 
-export default function App() {
+function AppInner() {
   const loadSettings = useSettingsStore((s) => s.loadFromStorage);
   const onboardingCompleted = useSettingsStore((s) => s.onboardingCompleted);
   const [startupError, setStartupError] = useState<string | null>(null);
@@ -230,6 +230,15 @@ export default function App() {
   );
 }
 
+/** Envoltorio global: cualquier error de render se muestra en pantalla (no pantalla en blanco). */
+export default function App() {
+  return (
+    <ScreenErrorBoundary>
+      <AppInner />
+    </ScreenErrorBoundary>
+  );
+}
+
 async function handleDeepLink(url: string | null) {
   if (!url) return;
   try {
@@ -249,7 +258,7 @@ async function handleDeepLink(url: string | null) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  errorBox: { flex: 1, padding: 20, backgroundColor: "#111" },
+  errorBox: { flex: 1, padding: 20, paddingTop: 56, backgroundColor: "#111" },
   errorTitle: { color: "#ff5555", fontFamily: "Inter-Bold", fontSize: 18, marginBottom: 10 },
   errorMsg: { color: "#fff", fontSize: 14, marginBottom: 10 },
   errorStack: { color: "#aaa", fontSize: 11, fontFamily: "monospace", marginBottom: 20, lineHeight: 14 },
