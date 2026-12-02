@@ -27,6 +27,7 @@ import { DebugLogPanel } from "@/utils/DebugLogPanel";
 import { RootNavigator } from "@/navigation/RootNavigator";
 import { useSettingsStore } from "@/store/settingsStore";
 import { OnboardingScreen } from "@/modules/onboarding/OnboardingScreen";
+import { WelcomeSplash } from "@/components/WelcomeSplash";
 import { openDatabase } from "@/modules/persistence/db";
 import { initDeviceIdentity } from "@/modules/cloud/deviceIdentity";
 import { getSupabase, pingDevicePresence } from "@/modules/cloud/supabaseClient";
@@ -36,7 +37,6 @@ import { audioCoach } from "@/modules/audioCoach/audioCoach";
 import { widgetBridge } from "@/modules/widget/widgetBridge";
 import { colors } from "@/theme/colors";
 import { loadAppFonts, applyDefaultFont } from "@/theme/fonts";
-import { BrandSplash } from "@/components/BrandSplash";
 
 // Pasos cuyo fallo NO debe bloquear el arranque de la UI.
 const BEST_EFFORT_STEPS = new Set([
@@ -97,6 +97,9 @@ export default function App() {
   // Las fuentes deben estar cargadas antes del primer render (en Android el
   // texto ya pintado no se actualiza solo). Si fallan, se sigue con la del sistema.
   const [fontsReady, setFontsReady] = useState(false);
+  // Pantalla de bienvenida TITAN WARRIOR: video + animacion mientras termina el arranque.
+  const [showWelcome, setShowWelcome] = useState(true);
+  const [startupDone, setStartupDone] = useState(false);
 
   useEffect(() => {
     loadAppFonts()
@@ -138,6 +141,7 @@ export default function App() {
           return;
         }
       }
+      setStartupDone(true);
     })();
   }, [loadSettings]);
 
@@ -183,7 +187,16 @@ export default function App() {
   }
 
   if (!fontsReady) {
-    return <BrandSplash />;
+    return <View style={styles.root} />;
+  }
+
+  if (showWelcome) {
+    return (
+      <GestureHandlerRootView style={styles.root}>
+        <StatusBar style="light" />
+        <WelcomeSplash ready={startupDone} onDone={() => setShowWelcome(false)} />
+      </GestureHandlerRootView>
+    );
   }
 
   // Si el usuario no ha completado el onboarding, mostramos el wizard.
