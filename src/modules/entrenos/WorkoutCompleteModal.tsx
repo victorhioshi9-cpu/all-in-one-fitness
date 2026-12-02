@@ -75,7 +75,7 @@ export const WorkoutCompleteModal: React.FC<{
               <Text style={s.section}>Nuevos récords</Text>
               {summary.prs.map((p) => (
                 <View key={p.exerciseId} style={s.prCard}>
-                  <Icon name="trophy" size={20} color="#facc15" />
+                  <Icon name="trophy" size={20} color={colors.prGold} />
                   <Text style={s.prName} numberOfLines={1}>{p.name}</Text>
                   <Text style={s.prValue}>1RM ≈ {p.value} kg</Text>
                 </View>
@@ -139,7 +139,7 @@ const s = StyleSheet.create({
     borderColor: "#facc1544", borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm
   },
   prName: { flex: 1, color: colors.bright, fontSize: 14, fontFamily: "Inter-Bold" },
-  prValue: { color: "#facc15", fontSize: 13, fontFamily: "Inter-ExtraBold" },
+  prValue: { color: colors.prGold, fontSize: 13, fontFamily: "Inter-ExtraBold" },
   exRow: {
     flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.bgCard, borderRadius: radius.lg,
     borderWidth: 1, borderColor: colors.line, padding: spacing.md, marginBottom: spacing.sm

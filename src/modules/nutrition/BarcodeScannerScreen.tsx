@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center" },
   title: { color: colors.bright, fontSize: 20, marginBottom: spacing.lg },
   btn: { backgroundColor: colors.accent, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.md },
-  btnText: { color: "#0a0607", fontWeight: "800" },
+  btnText: { color: colors.onAccent, fontWeight: "800" },
   scanFrame: {
     position: "absolute",
     top: "30%", left: "10%", right: "10%", bottom: "30%",
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   stepBtnText: { color: colors.bright, fontWeight: "700" },
   gramsValue: { color: colors.bright, fontSize: 22, fontWeight: "800" },
   addBtn: { backgroundColor: colors.accent, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center", marginTop: spacing.md },
-  addBtnText: { color: "#0a0607", fontWeight: "800", fontSize: 16 },
+  addBtnText: { color: colors.onAccent, fontWeight: "800", fontSize: 16 },
   logged: { color: colors.ok, fontWeight: "800", fontSize: 14, marginTop: spacing.md, textAlign: "center" },
   closeBtn: { backgroundColor: "rgba(255,255,255,0.06)", paddingVertical: spacing.sm, borderRadius: radius.md, alignItems: "center", marginTop: spacing.md },
   closeText: { color: colors.bright, fontWeight: "700" }

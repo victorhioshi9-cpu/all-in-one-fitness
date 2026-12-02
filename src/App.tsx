@@ -262,6 +262,6 @@ const styles = StyleSheet.create({
   errorTitle: { color: "#ff5555", fontFamily: "Inter-Bold", fontSize: 18, marginBottom: 10 },
   errorMsg: { color: "#fff", fontSize: 14, marginBottom: 10 },
   errorStack: { color: "#aaa", fontSize: 11, fontFamily: "monospace", marginBottom: 20, lineHeight: 14 },
-  retryBtn: { backgroundColor: "#f59e0b", paddingHorizontal: 20, paddingVertical: 12, borderRadius: 8, alignSelf: "flex-start" },
+  retryBtn: { backgroundColor: colors.warning, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 8, alignSelf: "flex-start" },
   retryBtnText: { color: "#000", fontFamily: "Inter-ExtraBold", fontSize: 16 }
 });

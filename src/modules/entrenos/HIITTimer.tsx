@@ -210,9 +210,9 @@ const styles = StyleSheet.create({
   stepValue: { color: colors.bright, fontSize: 16, fontWeight: "700", minWidth: 36, textAlign: "center" },
   btnRow: { flexDirection: "row", gap: spacing.md },
   startBtn: { flex: 1, backgroundColor: colors.accent, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
-  startBtnText: { color: "#0a0607", fontWeight: "800", fontSize: 16 },
+  startBtnText: { color: colors.onAccent, fontWeight: "800", fontSize: 16 },
   stopBtn: { flex: 1, backgroundColor: colors.error, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
-  stopBtnText: { color: "#fff", fontWeight: "800", fontSize: 14 },
+  stopBtnText: { color: colors.onAccent, fontWeight: "800", fontSize: 14 },
   // Rest
   restContainer: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.lg, alignItems: "center" },
   restTitle: { color: colors.bright, fontSize: 14, fontWeight: "700", letterSpacing: 1 },

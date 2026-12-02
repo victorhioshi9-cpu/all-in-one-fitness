@@ -61,8 +61,8 @@ export const Chip: React.FC<{
       active && { backgroundColor: color, borderColor: color }
     ]}
   >
-    {icon && <Icon name={icon} size={14} color={active ? "#0a0607" : colors.textMuted} />}
-    <Text style={[styles.chipText, active && { color: "#0a0607" }]}>{label}</Text>
+    {icon && <Icon name={icon} size={14} color={active ? colors.onAccent : colors.textMuted} />}
+    <Text style={[styles.chipText, active && { color: colors.onAccent }]}>{label}</Text>
   </Pressable>
 );
 
@@ -71,13 +71,14 @@ export const PrimaryButton: React.FC<{
   label: string;
   icon?: IconName;
   onPress: () => void;
-  variant?: "solid" | "ghost" | "dark" | "outlineDark";
+  variant?: "solid" | "ghost" | "dark" | "outlineDark" | "ghostLight";
   style?: StyleProp<ViewStyle>;
 }> = ({ label, icon, onPress, variant = "solid", style }) => {
   const solid = variant === "solid";
   const dark = variant === "dark";
   const outlineDark = variant === "outlineDark";
-  const textColor = solid ? "#0a0607" : dark ? colors.bright : outlineDark ? "#0a0607" : colors.accent;
+  const ghostLight = variant === "ghostLight";
+  const textColor = solid ? colors.onAccent : dark ? colors.bright : outlineDark ? colors.onAccent : ghostLight ? colors.onEmber : colors.accent;
   return (
     <Pressable
       onPress={onPress}
@@ -86,10 +87,12 @@ export const PrimaryButton: React.FC<{
         solid
           ? [{ overflow: "hidden" as const }, glow(colors.accent)]
           : dark
-            ? { backgroundColor: "#0a0607" }
+            ? { backgroundColor: colors.bg }
             : outlineDark
-              ? { borderWidth: 2, borderColor: "#0a0607" }
-              : { borderWidth: 1, borderColor: colors.accent },
+              ? { borderWidth: 2, borderColor: colors.onAccent }
+              : ghostLight
+                ? { borderWidth: 1.5, borderColor: colors.onEmber }
+                : { borderWidth: 1, borderColor: colors.accent },
         pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
         style
       ]}

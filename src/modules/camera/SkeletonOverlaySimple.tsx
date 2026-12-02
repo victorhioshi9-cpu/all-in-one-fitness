@@ -21,6 +21,7 @@ import React, { useMemo } from "react";
 import { View, StyleSheet } from "react-native";
 import { POSE_CONNECTIONS } from "@/modules/biomechanics/landmarks";
 import type { PoseFrame } from "@/modules/biomechanics/landmarks";
+import { colors } from "@/theme/colors";
 
 interface SkeletonOverlaySimpleProps {
   pose: PoseFrame | null;
@@ -38,7 +39,7 @@ export const SkeletonOverlaySimple: React.FC<SkeletonOverlaySimpleProps> = ({
   height,
   pointColor = "#fbbf24",
   pointRadius = 5,
-  lineColor = "#ef4444",
+  lineColor = colors.error,
   lineWidth = 2
 }) => {
   // Memoiza los elementos a renderizar.

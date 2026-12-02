@@ -4,8 +4,9 @@
  */
 import React, { useEffect, useMemo, useRef } from "react";
 import { Animated, Dimensions, Easing, StyleSheet, View } from "react-native";
+import { colors } from "@/theme/colors";
 
-const PALETTE = ["#ff6b35", "#ff9558", "#ec4899", "#facc15", "#22c55e", "#3b82f6", "#a855f7"];
+const PALETTE = [colors.accent, colors.accentSoft, colors.ember, "#ff7a1a", colors.prGold, colors.ok, colors.bright];
 
 export const Confetti: React.FC<{ count?: number; duration?: number }> = ({ count = 36, duration = 2600 }) => {
   const { width, height } = Dimensions.get("window");

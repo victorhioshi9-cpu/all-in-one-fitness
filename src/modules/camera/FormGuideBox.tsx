@@ -7,6 +7,7 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import type { FormState } from "@/modules/biomechanics/liveFormEngine";
+import { colors } from "@/theme/colors";
 
 interface Props {
   state: FormState;
@@ -16,8 +17,8 @@ interface Props {
 }
 
 const PALETTE = {
-  good:    { border: "#22c55e", bg: "rgba(34,197,94,0.16)" },
-  bad:     { border: "#ef4444", bg: "rgba(239,68,68,0.22)" },
+  good:    { border: colors.ok, bg: "rgba(34,197,94,0.16)" },
+  bad:     { border: colors.error, bg: "rgba(255,107,107,0.22)" },
   unknown: { border: "rgba(255,255,255,0.55)", bg: "rgba(8,10,14,0.22)" }
 } as const;
 

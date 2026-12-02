@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
   cellGrams: { color: colors.textMuted, fontSize: 9 },
   cellPlus: { color: colors.textMuted, fontSize: 18, fontWeight: "800" },
   shoppingBtn: { backgroundColor: colors.accent, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center", marginTop: spacing.lg },
-  shoppingBtnText: { color: "#0a0607", fontWeight: "800", fontSize: 14 },
+  shoppingBtnText: { color: colors.onAccent, fontWeight: "800", fontSize: 14 },
   listCard: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.md, marginTop: spacing.lg, borderWidth: 1, borderColor: colors.dim },
   cardTitle: { color: colors.bright, fontSize: 14, fontWeight: "800", marginBottom: spacing.sm },
   shopRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.dim },

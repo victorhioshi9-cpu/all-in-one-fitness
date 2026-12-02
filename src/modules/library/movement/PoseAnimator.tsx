@@ -176,7 +176,7 @@ export const PoseAnimator: React.FC<{
             <Icon name={playing ? "pause" : "play"} size={16} color={colors.bright} />
           </Pressable>
           <Pressable onPress={() => setSlow((s) => !s)} style={[styles.ctrlBtn, slow && styles.ctrlOn]} hitSlop={8}>
-            <Text style={[styles.ctrlText, slow && { color: "#0a0607" }]}>0.5×</Text>
+            <Text style={[styles.ctrlText, slow && { color: colors.onAccent }]}>0.5×</Text>
           </Pressable>
         </View>
       )}

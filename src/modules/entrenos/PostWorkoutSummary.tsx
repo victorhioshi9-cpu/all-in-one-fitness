@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   topSetLoad: { color: colors.bright, fontSize: 14, fontWeight: "700", flex: 1 },
   topSet1rm: { color: colors.ok, fontSize: 13, fontWeight: "800" },
   closeBtn: { backgroundColor: colors.accent, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center", marginTop: spacing.lg },
-  closeBtnText: { color: "#0a0607", fontWeight: "800" },
+  closeBtnText: { color: colors.onAccent, fontWeight: "800" },
   heatCard: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.dim },
   heatRow: { flexDirection: "row", alignItems: "center", paddingVertical: 4 },
   heatMuscle: { color: colors.text, fontSize: 12, width: 80, fontWeight: "600" },

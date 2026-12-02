@@ -102,7 +102,7 @@ export const ExerciseLibraryScreen: React.FC = () => {
           {muscle ? (
             <Pressable onPress={() => setMuscle(null)} style={styles.selectedPill}>
               <Text style={styles.selectedText}>{MUSCLE_LABEL[muscle]}</Text>
-              <Icon name="close" size={14} color="#0a0607" />
+              <Icon name="close" size={14} color={colors.onAccent} />
             </Pressable>
           ) : (
             <Text style={styles.hint}>Sin filtro · mostrando todos</Text>
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.accent,
     paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.xl
   },
-  selectedText: { color: "#0a0607", fontWeight: "800", fontSize: 13 },
+  selectedText: { color: colors.onAccent, fontWeight: "800", fontSize: 13 },
   hint: { color: colors.textDim, fontSize: 12 },
   chips: { gap: spacing.sm, paddingVertical: spacing.lg },
   count: { color: colors.textMuted, fontWeight: "700", fontSize: 12, marginBottom: spacing.sm, letterSpacing: 0.5 },

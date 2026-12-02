@@ -62,7 +62,7 @@ export const GhostOverlay: React.FC<GhostPacerProps> = ({
         path={ghostPath}
         style="stroke"
         strokeWidth={3}
-        color="#06b6d4"
+        color={colors.concentric}
         opacity={0.35}
         strokeJoin="round"
         strokeCap="round"
@@ -74,7 +74,7 @@ export const GhostOverlay: React.FC<GhostPacerProps> = ({
           cx={lm.x * width}
           cy={lm.y * height}
           r={3}
-          color="#06b6d4"
+          color={colors.concentric}
           opacity={0.4}
         />
       ))}
@@ -234,7 +234,7 @@ const replayStyles = StyleSheet.create({
     borderRadius: radius.md,
     marginTop: spacing.lg
   },
-  closeBtnText: { color: "#0a0607", fontWeight: "800", fontSize: 16 }
+  closeBtnText: { color: colors.onAccent, fontWeight: "800", fontSize: 16 }
 });
 
 // Re-exportar los estilos del replay

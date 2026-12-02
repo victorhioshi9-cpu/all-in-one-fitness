@@ -16,10 +16,10 @@ import { Card } from "@/components/ui";
 const HOUR = 3600 * 1000;
 
 export const RECOVERY_COLORS = {
-  fatigued: "#ef4444",
-  recovering: "#f59e0b",
+  fatigued: colors.error,
+  recovering: colors.warning,
   almost: "#a3e635",
-  ready: "#22c55e"
+  ready: colors.ok
 } as const;
 
 export function recoveryColor(hoursSince: number): string {

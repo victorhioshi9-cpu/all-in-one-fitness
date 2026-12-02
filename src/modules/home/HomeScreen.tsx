@@ -136,7 +136,7 @@ export const HomeScreen: React.FC = () => {
       {fresh.length > 0 && (
         <Pressable onPress={() => { dismissFresh(); navigation.navigate("Achievements"); }}>
           <Card style={styles.freshCard}>
-            <Icon name="trophy" size={26} color="#facc15" />
+            <Icon name="trophy" size={26} color={colors.prGold} />
             <View style={{ flex: 1 }}>
               <Text style={styles.overline}>{fresh.length === 1 ? "NUEVO LOGRO" : `${fresh.length} LOGROS NUEVOS`}</Text>
               <Text style={styles.freshText} numberOfLines={2}>
@@ -168,7 +168,7 @@ export const HomeScreen: React.FC = () => {
             )}
             <View style={styles.routineBtns}>
               <PrimaryButton label="Empezar" icon="play" onPress={startRoutineWithCoach} style={{ flex: 1, paddingVertical: 11 }} />
-              <PrimaryButton label="Ver" variant="ghost" onPress={() => navigation.navigate("Workouts")} style={{ paddingVertical: 9 }} />
+              <PrimaryButton label="Ver" variant="ghostLight" onPress={() => navigation.navigate("Workouts")} style={{ paddingVertical: 9 }} />
             </View>
           </View>
           <View style={styles.heroBody}>
@@ -183,11 +183,11 @@ export const HomeScreen: React.FC = () => {
         <RingItem label="Calorías" value={`${Math.round(kcal)}`} sub={`/ ${Math.round(targetKcal)}`}
           progress={kcal / targetKcal} gradient={colors.gradientPrimary} />
         <RingItem label="Proteína" value={`${Math.round(protein)}g`} sub={`/ ${Math.round(targetProtein)}g`}
-          progress={protein / targetProtein} gradient={["#ef4444", "#f97316"]} />
+          progress={protein / targetProtein} gradient={[colors.catProtein, colors.catDish]} />
         <RingItem label="Pasos" value={steps === null ? "—" : steps.toLocaleString("es-PE")} sub={`/ ${STEP_GOAL / 1000}k`}
-          progress={(steps ?? 0) / STEP_GOAL} gradient={["#06b6d4", "#3b82f6"]} />
+          progress={(steps ?? 0) / STEP_GOAL} gradient={[colors.concentric, colors.eccentric]} />
         <RingItem label="Sueño" value={sleepH === null ? "—" : `${sleepH.toFixed(1)}h`} sub={`/ ${SLEEP_GOAL_H}h`}
-          progress={(sleepH ?? 0) / SLEEP_GOAL_H} gradient={["#a855f7", "#6366f1"]} />
+          progress={(sleepH ?? 0) / SLEEP_GOAL_H} gradient={[colors.catFat, "#6366f1"]} />
       </Card>
 
       {/* Readiness */}
@@ -280,10 +280,10 @@ const styles = StyleSheet.create({
   heroDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent },
   heroPillText: { color: colors.bright, fontFamily: "sans-serif-condensed", fontWeight: "700", fontSize: 11, letterSpacing: 0.8 },
   heroName: { ...type.display, fontSize: 34, color: colors.bright, marginTop: 8, lineHeight: 36 },
-  heroFocus: { color: colors.accent, fontFamily: "sans-serif-condensed", fontWeight: "700", fontSize: 15, textTransform: "uppercase", marginTop: 2 },
+  heroFocus: { color: colors.accentSoft, fontFamily: "sans-serif-condensed", fontWeight: "700", fontSize: 15, textTransform: "uppercase", marginTop: 2 },
   heroMeta: { color: "rgba(255,255,255,0.82)", fontSize: 12, fontWeight: "600", marginTop: 6 },
   heroMuscles: { color: "rgba(255,255,255,0.7)", fontSize: 12, marginTop: 4 },
-  heroBody: { backgroundColor: "#0a0607", borderRadius: radius.lg, padding: spacing.sm },
+  heroBody: { backgroundColor: colors.bg, borderRadius: radius.lg, padding: spacing.sm },
   routineName: { ...type.title, color: colors.bright, marginTop: 4 },
   routineMeta: { color: colors.textMuted, fontSize: 12, marginTop: 4 },
   routineMuscles: { color: colors.text, fontSize: 12, marginTop: 6 },

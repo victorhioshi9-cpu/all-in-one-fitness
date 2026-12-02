@@ -188,7 +188,7 @@ export const AccountScreen: React.FC<{ onClose?: () => void; onDone?: () => void
             <SectionHeader title={mode === "login" ? "Entrar" : "Crear cuenta"} />
             <Card elevated>
               <Pressable style={s.google} onPress={google} disabled={busy}>
-                <Icon name="logo-google" size={18} color="#0a0607" />
+                <Icon name="logo-google" size={18} color={colors.bg} />
                 <Text style={s.googleText}>Continuar con Google</Text>
               </Pressable>
               <Text style={s.or}>— o con tu correo —</Text>
@@ -230,9 +230,9 @@ const s = StyleSheet.create({
   status: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   google: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm,
-    backgroundColor: "#ffffff", borderRadius: radius.lg, paddingVertical: 13
+    backgroundColor: colors.bright, borderRadius: radius.lg, paddingVertical: 13
   },
-  googleText: { color: "#0a0607", fontSize: 15, fontFamily: "Inter-Bold" },
+  googleText: { color: colors.bg, fontSize: 15, fontFamily: "Inter-Bold" },
   or: { color: colors.textDim, textAlign: "center", marginVertical: spacing.md, fontSize: 12 },
   input: {
     backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg,

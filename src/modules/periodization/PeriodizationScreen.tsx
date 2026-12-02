@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
   targetLabel: { color: colors.textMuted, fontSize: 10, fontWeight: "700" },
   targetValue: { color: colors.bright, fontSize: 13, fontWeight: "800", marginTop: 2 },
   createBtn: { backgroundColor: colors.accent, paddingVertical: spacing.lg, borderRadius: radius.lg, alignItems: "center" },
-  createBtnText: { color: "#0a0607", fontWeight: "800", fontSize: 16 },
+  createBtnText: { color: colors.onAccent, fontWeight: "800", fontSize: 16 },
   modalContainer: { flex: 1, backgroundColor: colors.bg, padding: spacing.lg, paddingTop: spacing.xxl },
   modalTitle: { color: colors.bright, fontSize: 22, fontWeight: "800", marginBottom: spacing.lg },
   inputGroup: { marginBottom: spacing.md },
@@ -210,5 +210,5 @@ const styles = StyleSheet.create({
   cancelBtn: { flex: 1, backgroundColor: "rgba(255,255,255,0.06)", paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
   cancelText: { color: colors.bright, fontWeight: "700" },
   confirmBtn: { flex: 1, backgroundColor: colors.accent, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
-  confirmText: { color: "#0a0607", fontWeight: "800" }
+  confirmText: { color: colors.onAccent, fontWeight: "800" }
 });

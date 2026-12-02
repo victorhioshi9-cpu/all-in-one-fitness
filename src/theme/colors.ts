@@ -19,7 +19,7 @@ export const colors = {
   bright: "#ffffff",
   text: "#efe6e6",
   textMuted: "#a39394",
-  textDim: "#7d6e6f",
+  textDim: "#948485",        // >=4.9:1 sobre fondo y tarjetas (antes 3.9:1)
   dim: "#2a1c1e",
 
   // Superficies adicionales para el rediseño
@@ -29,6 +29,10 @@ export const colors = {
   accent: "#f2b230",
   ember: "#c8141f",          // rojo carmesí (llamas del icono)
   emberDim: "rgba(200,20,31,0.20)",
+  onAccent: "#0a0607",       // texto/iconos sobre dorado
+  onEmber: "#ffffff",        // texto sobre carmesí (5.9:1)
+  accentSoft: "#ffe08a",     // dorado claro, legible sobre carmesí (4.6:1)
+  prGold: "#facc15",         // trofeos / récord personal
   accentDim: "rgba(242,178,48,0.18)",
 
   ok: "#22c55e",            // verde (fase IDLE / rep OK)
@@ -36,7 +40,7 @@ export const colors = {
   bottom: "#facc15",        // amarillo (contracción máxima)
   concentric: "#06b6d4",    // cyan (subida)
   warning: "#f59e0b",
-  error: "#ef4444",
+  error: "#ff6b6b",         // coral: distinto del carmesí de marca (ember)
 
   // --- Pares de gradientes (se simulan con Views apilados rgba) ---
   gradientPrimary: ["#e8a01a", "#ffd56b"] as [string, string],

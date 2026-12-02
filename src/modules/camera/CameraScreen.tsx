@@ -112,7 +112,7 @@ const SkeletonPoints: React.FC<{ pose: any; width: number; height: number; mirro
     return (
       <View key={`ln-${i}`} style={{
         position: "absolute", left: midX - length / 2, top: midY - 2, width: length, height: 4,
-        backgroundColor: "#ef4444", borderRadius: 2,
+        backgroundColor: colors.error, borderRadius: 2,
         transform: [{ rotate: `${angle}deg` }]
       }} />
     );
@@ -854,7 +854,7 @@ export const CameraScreen: React.FC = () => {
             onPress={voice.toggle}
             hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
           >
-            <Icon name={voice.listening ? "mic" : "mic-off-outline"} size={18} color={voice.listening ? "#0a0607" : isVoiceControlAvailable() ? "#fff" : "#888"} />
+            <Icon name={voice.listening ? "mic" : "mic-off-outline"} size={18} color={voice.listening ? colors.onAccent : isVoiceControlAvailable() ? "#fff" : "#888"} />
           </Pressable>
           <Pressable
             style={styles.hudBtn}
@@ -925,7 +925,7 @@ export const CameraScreen: React.FC = () => {
             <Text style={styles.hudStatUnit}>kg</Text>
           </View>
         )}
-        <Pressable style={[styles.hudStat, goalReached && { borderColor: "#22c55e" }]} onPress={() => setGoalOpen((o) => !o)}>
+        <Pressable style={[styles.hudStat, goalReached && { borderColor: colors.ok }]} onPress={() => setGoalOpen((o) => !o)}>
           <Text style={styles.hudStatLabel}>Objetivo ✎</Text>
           <Text style={styles.hudStatValue}>{targetReps}</Text>
           <Text style={styles.hudStatUnit}>{GOAL_META[goal].label}</Text>
@@ -1027,15 +1027,15 @@ const styles = StyleSheet.create({
   voiceGuideBtnText: { color: colors.text, fontWeight: "700", fontSize: 13, flex: 1 },
   miniCountWrap: { position: "absolute", bottom: 34, left: 0, right: 0, alignItems: "center", zIndex: 25 },
   miniCount: { flexDirection: "row", alignItems: "baseline", gap: 8, backgroundColor: "rgba(8,10,14,0.55)", paddingHorizontal: 26, paddingVertical: 6, borderRadius: 34 },
-  miniCountNum: { color: "#ffffff", fontSize: 64, fontWeight: "900", textShadowColor: "rgba(0,0,0,0.7)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
+  miniCountNum: { color: colors.bright, fontSize: 64, fontWeight: "900", textShadowColor: "rgba(0,0,0,0.7)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   miniCountSub: { color: "rgba(255,255,255,0.7)", fontSize: 22, fontWeight: "800" },
   listenDot: { position: "absolute", top: 18, right: 18, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent, opacity: 0.85, zIndex: 30 },
   heardBanner: { position: "absolute", top: 150, alignSelf: "center", backgroundColor: "rgba(20,20,32,0.92)", borderColor: "rgba(242,178,48,0.6)", borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, maxWidth: "90%", zIndex: 20 },
   heardText: { color: "#fff", fontWeight: "700", fontSize: 13, textAlign: "center" },
   pausedBanner: { position: "absolute", top: "42%", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.7)", paddingHorizontal: 20, paddingVertical: 12, borderRadius: 16, zIndex: 20 },
-  pausedText: { color: "#facc15", fontWeight: "900", fontSize: 16 },
-  prBanner: { position: "absolute", top: 96, alignSelf: "center", backgroundColor: "#facc15", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 24, zIndex: 20 },
-  prBannerText: { color: "#0a0607", fontWeight: "900", fontSize: 15 },
+  pausedText: { color: colors.prGold, fontWeight: "900", fontSize: 16 },
+  prBanner: { position: "absolute", top: 96, alignSelf: "center", backgroundColor: colors.prGold, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 24, zIndex: 20 },
+  prBannerText: { color: colors.onAccent, fontWeight: "900", fontSize: 15 },
   hudTop: { position: "absolute", top: 40, left: 12, right: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   hudTopRight: { flexDirection: "row", gap: 6, alignItems: "center" },
   hudBtn: { backgroundColor: "rgba(8,10,14,0.85)", paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.dim },
@@ -1072,7 +1072,7 @@ const styles = StyleSheet.create({
   // Descanso recomendado (transparente)
   restBox: {
     position: "absolute", top: 100, left: 12, right: 12, padding: 12, borderRadius: 12,
-    borderWidth: 2, borderColor: "#22c55e", backgroundColor: "rgba(34,197,94,0.18)"
+    borderWidth: 2, borderColor: colors.ok, backgroundColor: "rgba(34,197,94,0.18)"
   },
   restOverlay: {
     position: "absolute", top: 0, left: 0, right: 0, bottom: 0,

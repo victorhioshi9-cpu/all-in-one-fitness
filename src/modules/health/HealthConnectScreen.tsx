@@ -648,7 +648,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: "center"
   },
-  btnPrimaryText: { color: "#0a0607", fontWeight: "800", fontSize: 15 },
+  btnPrimaryText: { color: colors.onAccent, fontWeight: "800", fontSize: 15 },
   btnSecondary: {
     backgroundColor: "rgba(255,255,255,0.06)",
     paddingVertical: spacing.md,

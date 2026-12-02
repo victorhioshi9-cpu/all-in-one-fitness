@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   modeBtn: { paddingVertical: 6, paddingHorizontal: spacing.md, borderRadius: radius.sm, backgroundColor: colors.bgCard },
   modeBtnActive: { backgroundColor: colors.accent },
   modeBtnText: { color: colors.textMuted, fontWeight: "700", fontSize: 12 },
-  modeBtnTextActive: { color: "#0a0607" },
+  modeBtnTextActive: { color: colors.onAccent },
   navRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: spacing.md, gap: spacing.sm },
   navBtn: { flex: 1, backgroundColor: colors.bgCard, paddingVertical: spacing.sm, borderRadius: radius.md, alignItems: "center", borderWidth: 1, borderColor: colors.dim },
   navBtnText: { color: colors.bright, fontWeight: "800" },
@@ -248,5 +248,5 @@ const styles = StyleSheet.create({
   cancelBtn: { flex: 1, backgroundColor: "rgba(255,255,255,0.06)", paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
   cancelText: { color: colors.bright, fontWeight: "700" },
   confirmBtn: { flex: 1, backgroundColor: colors.accent, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
-  confirmText: { color: "#0a0607", fontWeight: "800" }
+  confirmText: { color: colors.onAccent, fontWeight: "800" }
 });

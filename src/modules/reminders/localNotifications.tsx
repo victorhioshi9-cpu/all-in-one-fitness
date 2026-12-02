@@ -150,7 +150,7 @@ export const RemindersScreen: React.FC = () => {
               value={!!r.is_active}
               onValueChange={() => toggleReminder(r)}
               trackColor={{ false: colors.dim, true: colors.accent }}
-              thumbColor={r.is_active ? "#0a0607" : colors.bright}
+              thumbColor={r.is_active ? colors.onAccent : colors.bright}
             />
           </View>
         ))}

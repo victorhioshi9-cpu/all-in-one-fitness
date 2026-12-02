@@ -109,7 +109,7 @@ export const BodyMap: React.FC<BodyMapProps> = ({
                 <Path path={p} color={fill} style="fill" />
                 <Path
                   path={p}
-                  color={strong ? "#ffffff" : colors.bg}
+                  color={strong ? colors.bright : colors.bg}
                   style="stroke"
                   strokeWidth={strong ? 1.4 : 0.8}
                 />
@@ -160,5 +160,5 @@ const styles = StyleSheet.create({
   toggleBtn: { paddingHorizontal: spacing.lg, paddingVertical: 6, borderRadius: radius.xl },
   toggleBtnActive: { backgroundColor: colors.accent },
   toggleText: { color: colors.textMuted, fontWeight: "700", fontSize: 13 },
-  toggleTextActive: { color: "#0a0607" }
+  toggleTextActive: { color: colors.onAccent }
 });

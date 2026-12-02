@@ -217,7 +217,7 @@ export const RootNavigator: React.FC = () => {
                       shadowOffset: { width: 0, height: 4 }, elevation: 10
                     }}
                   >
-                    <Icon name="camera" size={22} color="#0a0607" />
+                    <Icon name="camera" size={22} color={colors.onAccent} />
                   </View>
                 )
               }}

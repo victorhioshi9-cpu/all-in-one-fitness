@@ -10,7 +10,7 @@ import { useStats, useAchievements } from "./useStats";
 import { lastNDays, dayLetter } from "./days";
 import type { AchGroup, AchievementState, Tier } from "./achievements";
 
-const TIER_COLOR: Record<Tier, string> = { bronce: "#cd7f32", plata: "#cbd5e1", oro: "#facc15" };
+const TIER_COLOR: Record<Tier, string> = { bronce: "#cd7f32", plata: "#cbd5e1", oro: colors.prGold };
 const MILESTONES = [3, 7, 14, 30, 60, 100];
 const GROUPS: (AchGroup | "Todos")[] = ["Todos", "Constancia", "Fuerza", "Actividad", "Descanso", "Nutrición"];
 
@@ -36,7 +36,7 @@ export const AchievementsScreen: React.FC = () => {
         <ProgressRing
           size={124} stroke={12}
           progress={streak.current / next}
-          gradient={["#f59e0b", "#ef4444"]}
+          gradient={[colors.warning, colors.error]}
           label={`${streak.current}`}
           sublabel={streak.current === 1 ? "día" : "días"}
         />
@@ -59,7 +59,7 @@ export const AchievementsScreen: React.FC = () => {
             return (
               <View key={k} style={{ alignItems: "center", gap: 4 }}>
                 <View style={[styles.dot, on && styles.dotOn]}>
-                  {on && <Icon name="checkmark" size={14} color="#0a0607" />}
+                  {on && <Icon name="checkmark" size={14} color={colors.onAccent} />}
                 </View>
                 <Text style={styles.dayText}>{dayLetter(k)}</Text>
               </View>

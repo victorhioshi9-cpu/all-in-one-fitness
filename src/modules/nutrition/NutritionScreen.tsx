@@ -323,7 +323,7 @@ export const NutritionScreen: React.FC = () => {
                 size={200}
                 stroke={14}
                 progress={macros.kcal / Math.max(1, targetKcal)}
-                gradient={macros.kcal > targetKcal ? ["#ef4444", "#f97316"] : colors.gradientPrimary}
+                gradient={macros.kcal > targetKcal ? [colors.error, colors.catDish] : colors.gradientPrimary}
               />
             </View>
             <View style={styles.calorieRingInner}>

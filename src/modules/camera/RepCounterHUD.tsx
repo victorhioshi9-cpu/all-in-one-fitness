@@ -206,6 +206,6 @@ const styles = StyleSheet.create({
   progressTrack: { alignSelf: "stretch", height: 5, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.12)", marginTop: spacing.sm, overflow: "hidden" },
   progressFill: { height: 5, borderRadius: 3 },
   btnSecondary: { backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border },
-  btnPrimaryText: { color: "#0a0607", fontSize: 17, fontWeight: "800" },
+  btnPrimaryText: { color: colors.onAccent, fontSize: 17, fontWeight: "800" },
   btnSecondaryText: { color: colors.textMuted, fontSize: 15, fontWeight: "700" }
 });
