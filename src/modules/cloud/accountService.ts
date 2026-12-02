@@ -10,7 +10,7 @@
  *        dispositivo lo ADOPTA, sube lo que tenga local y descarga lo de la nube.
  *
  * Google: se usa el flujo OAuth del navegador con PKCE (sin librerías nativas
- * nuevas). Redirección: aiofitness://auth-callback  (scheme ya definido en app.config.ts).
+ * nuevas). Redirección: aiofitness://auth-callback  (scheme ya definido en app.config.js).
  */
 import { Linking, AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";

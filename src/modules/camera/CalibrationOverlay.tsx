@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   title: {
     color: colors.bright,
     fontSize: 20,
-    fontWeight: "700",
+    fontFamily: "Inter-Bold",
     marginBottom: spacing.xs
   },
   hint: { color: colors.textMuted, fontSize: 14 },

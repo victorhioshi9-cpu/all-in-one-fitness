@@ -149,14 +149,14 @@ const styles = StyleSheet.create({
   countNumber: {
     color: colors.bright,
     fontSize: 56,
-    fontWeight: "800",
+    fontFamily: "Inter-ExtraBold",
     lineHeight: 64
   },
   countLabel: {
     color: colors.textMuted,
     fontSize: 11,
     letterSpacing: 1.5,
-    fontWeight: "700"
+    fontFamily: "Inter-Bold"
   },
   countTarget: {
     color: colors.textMuted,
@@ -174,8 +174,8 @@ const styles = StyleSheet.create({
     gap: 6
   },
   statRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
-  statLabel: { color: colors.textMuted, fontSize: 11, fontWeight: "700", letterSpacing: 1 },
-  statValue: { color: colors.bright, fontSize: 16, fontWeight: "700" },
+  statLabel: { color: colors.textMuted, fontSize: 11, fontFamily: "Inter-Bold", letterSpacing: 1 },
+  statValue: { color: colors.bright, fontSize: 16, fontFamily: "Inter-Bold" },
   faultsCard: {
     backgroundColor: "rgba(8, 10, 14, 0.92)",
     paddingHorizontal: spacing.md,
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
   },
   faultText: {
     fontSize: 14,
-    fontWeight: "700"
+    fontFamily: "Inter-Bold"
   },
   bottomRow: {
     flexDirection: "row",
@@ -206,6 +206,6 @@ const styles = StyleSheet.create({
   progressTrack: { alignSelf: "stretch", height: 5, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.12)", marginTop: spacing.sm, overflow: "hidden" },
   progressFill: { height: 5, borderRadius: 3 },
   btnSecondary: { backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border },
-  btnPrimaryText: { color: "#08080c", fontSize: 17, fontWeight: "800" },
-  btnSecondaryText: { color: colors.textMuted, fontSize: 15, fontWeight: "700" }
+  btnPrimaryText: { color: "#08080c", fontSize: 17, fontFamily: "Inter-ExtraBold" },
+  btnSecondaryText: { color: colors.textMuted, fontSize: 15, fontFamily: "Inter-Bold" }
 });

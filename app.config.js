@@ -1,8 +1,15 @@
+// app.config.js (CommonJS) — convertido desde app.config.ts
+// Razón: Expo CLI carga este archivo con Node puro (sin transpilar TS).
+// Si se deja en .ts con `export default`, Node lanza:
+//   CommandError: Unexpected token '{'
+// al parsear `export default ({ config }) => ({` porque `export` no es
+// sintaxis válida en CommonJS y el `{` siguiente se interpreta como
+// bloque inesperado.
 module.exports = ({ config }) => ({
   ...config,
   name: "All-in-One Fitness",
   slug: "all-in-one-fitness",
-  version: "0.3.0",
+  version: "0.10.0",
   orientation: "portrait",
   icon: "./assets/icon.png",
   scheme: "aiofitness",
@@ -10,8 +17,12 @@ module.exports = ({ config }) => ({
   newArchEnabled: true,
   android: {
     package: "com.aiofitness.coach",
-    versionCode: 3,
-    versionName: "0.3.0",
+    adaptiveIcon: {
+      foregroundImage: "./assets/adaptive-icon.png",
+      backgroundColor: "#f0507a"
+    },
+    versionCode: 10,
+    versionName: "0.10.0",
     permissions: [
       "android.permission.CAMERA",
       "android.permission.RECORD_AUDIO",
@@ -28,7 +39,13 @@ module.exports = ({ config }) => ({
       "android.permission.INTERNET",
       "android.permission.RECEIVE_BOOT_COMPLETED",
       "android.permission.SCHEDULE_EXACT_ALARM",
-      "android.permission.USE_EXACT_ALARM"
+      "android.permission.USE_EXACT_ALARM",
+      "android.permission.BLUETOOTH",
+      "android.permission.BLUETOOTH_ADMIN",
+      "android.permission.BLUETOOTH_SCAN",
+      "android.permission.BLUETOOTH_CONNECT",
+      "android.permission.ACCESS_FINE_LOCATION",
+      "android.permission.ACCESS_COARSE_LOCATION"
     ],
     blockedPermissions: [],
     minSdkVersion: 26,
@@ -50,6 +67,7 @@ module.exports = ({ config }) => ({
     ],
     "expo-file-system",
     [
+      // Comandos de voz del coach (v0.8).
       "expo-speech-recognition",
       {
         microphonePermission: "Permite usar el micrófono para controlar el contador con tu voz durante el entreno.",
@@ -97,9 +115,9 @@ module.exports = ({ config }) => ({
     storybookEnabled: false
   },
   splash: {
-    image: "./assets/icon.png",
+    image: "./assets/splash.png",
     resizeMode: "contain",
-    backgroundColor: "#090d16"
+    backgroundColor: "#08080c"
   },
   updates: { enabled: false },
   runtimeVersion: { policy: "appVersion" }

@@ -17,9 +17,12 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   View, Text, StyleSheet, Pressable, ScrollView, RefreshControl, FlatList,
-  Modal, TextInput
+  Modal, TextInput, ImageBackground
 } from "react-native";
-import { colors, spacing, radius } from "@/theme/colors";
+import { colors, spacing, radius, glow, overlay } from "@/theme/colors";
+import { ImageHero, GradientFill, FadeIn, EmptyState } from "@/components/ui";
+import { COVERS, type CoverKey } from "@/theme/images";
+import { Glyph } from "@/components/Icon";
 import { openDatabase, queryAsync } from "@/modules/persistence/db";
 import { PlateCalculator } from "./PlateCalculator";
 import { HIITTimer, RestTimer } from "./HIITTimer";
@@ -127,13 +130,15 @@ export const WorkoutsScreen: React.FC = () => {
       contentContainerStyle={styles.container}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accent} />}
     >
-      <Text style={styles.title}>Entrenos</Text>
-      <Text style={styles.subtitle}>Planifica tu semana y sigue rutinas guiadas</Text>
+      <FadeIn>
+        <Text style={styles.title}>Entrenos</Text>
+        <Text style={styles.subtitle}>Planifica tu semana y sigue rutinas guiadas</Text>
+      </FadeIn>
 
       {/* Deload alerts */}
       {deloadAlerts.length > 0 && (
         <View style={styles.alertCard}>
-          <Text style={styles.alertTitle}>⚠ Deload sugerido</Text>
+          <Text style={styles.alertTitle}>Deload sugerido</Text>
           {deloadAlerts.map(a => (
             <Text key={a.exerciseId} style={styles.alertText}>
               {a.reason} → bajar a {a.deloadWeight} kg
@@ -165,38 +170,36 @@ export const WorkoutsScreen: React.FC = () => {
 
       {/* Tarjeta de rutina del día seleccionado */}
       {routineForSelectedDay ? (
-        <Pressable
-          style={styles.dayRoutineCard}
+        <ImageHero
+          source={COVERS[coverForRoutine(routineForSelectedDay)]}
+          height={190}
           onPress={() => setRoutineDetail(routineForSelectedDay!)}
         >
-          <View style={styles.dayRoutineStripe} />
-          <Text style={styles.dayRoutineEmoji}>{routineForSelectedDay.emoji}</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.dayRoutineDay}>{selectedDay} · rutina sugerida</Text>
-            <Text style={styles.dayRoutineName}>{routineForSelectedDay.name}</Text>
-            <Text style={styles.dayRoutineFocus}>{routineForSelectedDay.focus}</Text>
-            <View style={styles.dayRoutineMeta}>
-              <Text style={styles.dayRoutineMetaText}>
-                {routineForSelectedDay.blocks.length} ejercicios · {estimateRoutineMinutes(routineForSelectedDay)} min
-              </Text>
-              <Text style={[styles.difficultyPill, { color: DIFFICULTY_COLOR[routineForSelectedDay.difficulty] }]}>
-                {DIFFICULTY_LABEL[routineForSelectedDay.difficulty]}
-              </Text>
-            </View>
+          <Text style={styles.dayRoutineDay}>{selectedDay} · rutina sugerida</Text>
+          <Text style={styles.dayRoutineName}>{routineForSelectedDay.name}</Text>
+          <Text style={styles.dayRoutineFocus}>{routineForSelectedDay.focus}</Text>
+          <View style={styles.dayRoutineMeta}>
+            <Text style={styles.dayRoutineMetaText}>
+              {routineForSelectedDay.blocks.length} ejercicios · {estimateRoutineMinutes(routineForSelectedDay)} min
+            </Text>
+            <Text style={[styles.difficultyPill, { color: DIFFICULTY_COLOR[routineForSelectedDay.difficulty] }]}>
+              {DIFFICULTY_LABEL[routineForSelectedDay.difficulty]}
+            </Text>
           </View>
-        </Pressable>
+        </ImageHero>
       ) : (
-        <View style={styles.dayRoutineCardEmpty}>
-          <Text style={styles.dayRoutineEmojiEmpty}>🗓️</Text>
-          <Text style={styles.dayRoutineDay}>{selectedDay}</Text>
-          <Text style={styles.dayRoutineEmptyText}>Sin rutina asignada a este día.</Text>
-        </View>
+        <EmptyState
+          icon="calendar-outline"
+          title={`${selectedDay}: día libre`}
+          subtitle="No hay rutina asignada a este día. Descansa o elige una de las rutinas sugeridas."
+          style={styles.dayRoutineCardEmpty}
+        />
       )}
 
       {/* === Rutinas sugeridas (scroll horizontal) === */}
       {trainingProfile.note && (
         <View style={{ backgroundColor: colors.accentDim, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.md }}>
-          <Text style={{ color: colors.accent, fontWeight: "800", fontSize: 12, marginBottom: 2 }}>
+          <Text style={{ color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 12, marginBottom: 2 }}>
             ADAPTADO A TU PERFIL · {trainingProfile.tierLabel.toUpperCase()}
           </Text>
           <Text style={{ color: colors.text, fontSize: 13, lineHeight: 18 }}>{trainingProfile.note}</Text>
@@ -211,27 +214,29 @@ export const WorkoutsScreen: React.FC = () => {
         {myRoutines.map((r) => (
           <Pressable
             key={r.id}
-            style={styles.routineCardH}
+            style={({ pressed }) => [styles.routineCardH, pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] }]}
             onPress={() => setRoutineDetail(r)}
           >
-            <View style={[styles.routineCardStripe, { backgroundColor: DIFFICULTY_COLOR[r.difficulty] }]} />
-            <Text style={styles.routineEmoji}>{r.emoji}</Text>
-            <Text style={styles.routineName} numberOfLines={1}>{r.name}</Text>
-            <Text style={styles.routineFocus} numberOfLines={2}>{r.focus}</Text>
-            <View style={styles.routineMetaRow}>
-              <Text style={styles.routineMetaText}>
-                {r.dayOfWeek === "any" ? "Cualquier día" : r.dayOfWeek}
-              </Text>
-              <Text style={styles.routineMetaText}>· {estimateRoutineMinutes(r)} min</Text>
-            </View>
-            <Text style={styles.routineSets}>{summarizeSetsReps(r)}</Text>
+            <ImageBackground source={COVERS[coverForRoutine(r)]} resizeMode="cover" style={styles.routineCardBg}>
+              <GradientFill colors={overlay.bottom} start={[0, 0]} end={[0, 1]} />
+              <View style={[styles.routineCardStripe, { backgroundColor: DIFFICULTY_COLOR[r.difficulty] }]} />
+              <Text style={styles.routineName} numberOfLines={1}>{r.name}</Text>
+              <Text style={styles.routineFocus} numberOfLines={2}>{r.focus}</Text>
+              <View style={styles.routineMetaRow}>
+                <Text style={styles.routineMetaText}>
+                  {r.dayOfWeek === "any" ? "Cualquier día" : r.dayOfWeek}
+                </Text>
+                <Text style={styles.routineMetaText}>· {estimateRoutineMinutes(r)} min</Text>
+              </View>
+              <Text style={styles.routineSets}>{summarizeSetsReps(r)}</Text>
+            </ImageBackground>
           </Pressable>
         ))}
       </ScrollView>
 
       {/* Mi rutina personal */}
       <Pressable style={styles.personalBtn} onPress={() => setShowPersonalEditor(true)}>
-        <Text style={styles.personalEmoji}>✏️</Text>
+        <Glyph emoji="✏️" size={28} color={colors.accent} />
         <View style={{ flex: 1 }}>
           <Text style={styles.personalTitle}>Mi rutina personal</Text>
           <Text style={styles.personalSub}>
@@ -265,19 +270,19 @@ export const WorkoutsScreen: React.FC = () => {
       <Text style={styles.sectionTitle}>Herramientas</Text>
       <View style={styles.toolsRow}>
         <Pressable style={styles.toolBtn} onPress={() => setShowTool("plate")}>
-          <Text style={styles.toolEmoji}>⚖️</Text>
+          <Glyph emoji="⚖️" size={18} color={colors.accent} />
           <Text style={styles.toolText}>Discos</Text>
         </Pressable>
         <Pressable style={styles.toolBtn} onPress={() => setShowTool("hiit")}>
-          <Text style={styles.toolEmoji}>⏱️</Text>
+          <Glyph emoji="⏱️" size={18} color={colors.accent} />
           <Text style={styles.toolText}>HIIT</Text>
         </Pressable>
         <Pressable style={styles.toolBtn} onPress={() => setShowTool("rest")}>
-          <Text style={styles.toolEmoji}>😴</Text>
+          <Glyph emoji="😴" size={18} color={colors.accent} />
           <Text style={styles.toolText}>Descanso</Text>
         </Pressable>
         <Pressable style={styles.toolBtn} onPress={() => setShowTool("heatmap")}>
-          <Text style={styles.toolEmoji}>🔥</Text>
+          <Glyph emoji="🔥" size={18} color={colors.accent} />
           <Text style={styles.toolText}>Heatmap</Text>
         </Pressable>
       </View>
@@ -422,7 +427,7 @@ const RoutineDetail: React.FC<{ routine: Routine }> = ({ routine }) => {
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl }}>
       <View style={styles.detailHeaderCard}>
-        <Text style={styles.detailEmoji}>{routine.emoji}</Text>
+        <Glyph emoji={routine.emoji} size={44} color={colors.accent} />
         <View style={{ flex: 1 }}>
           <Text style={styles.detailName}>{routine.name}</Text>
           <Text style={styles.detailFocus}>{routine.focus}</Text>
@@ -445,7 +450,7 @@ const RoutineDetail: React.FC<{ routine: Routine }> = ({ routine }) => {
       ))}
 
       <View style={styles.tipCard}>
-        <Text style={styles.tipEmoji}>💡</Text>
+        <Glyph emoji="💡" size={22} color={colors.accent} />
         <Text style={styles.tipText}>
           Para cada bloque, abre la pestaña Coach y selecciona el ejercicio para que el AI vigile tu postura en vivo.
         </Text>
@@ -461,7 +466,7 @@ const RoutineBlockRow: React.FC<{ block: RoutineBlock; index: number }> = ({ blo
       <View style={styles.blockIndex}>
         <Text style={styles.blockIndexText}>{index}</Text>
       </View>
-      <Text style={styles.blockEmoji}>{block.emoji}</Text>
+      <Glyph emoji={block.emoji} size={28} color={colors.accent} />
       <View style={{ flex: 1 }}>
         <Text style={styles.blockName}>{block.name}</Text>
         <View style={styles.blockStatsRow}>
@@ -472,10 +477,10 @@ const RoutineBlockRow: React.FC<{ block: RoutineBlock; index: number }> = ({ blo
           )}
         </View>
         {block.notes ? (
-          <Text style={styles.blockNotes}>📝 {block.notes}</Text>
+          <Text style={styles.blockNotes}>{block.notes}</Text>
         ) : null}
         {preset?.calibrationHint ? (
-          <Text style={styles.blockHint}>🎯 {preset.calibrationHint}</Text>
+          <Text style={styles.blockHint}>{preset.calibrationHint}</Text>
         ) : null}
       </View>
     </View>
@@ -511,7 +516,7 @@ const PersonalRoutineEditor: React.FC<{
         return (
           <View key={b.uid} style={styles.peBlock}>
             <View style={styles.peBlockHeader}>
-              <Text style={styles.peEmoji}>{preset?.emoji ?? "🏋️"}</Text>
+              <Glyph emoji={preset?.emoji ?? "🏋️"} size={24} color={colors.accent} />
               <Text style={styles.peName}>{preset?.name ?? b.exerciseId}</Text>
               <Pressable onPress={() => onChange(blocks.filter((_, idx) => idx !== i))} hitSlop={10}>
                 <Text style={styles.peRemove}>✕ Eliminar</Text>
@@ -602,7 +607,7 @@ const ExercisePicker: React.FC<{ onPick: (p: ExercisePreset) => void }> = ({ onP
             style={({ pressed }: { pressed: boolean }) => [styles.pickerRow, pressed && styles.pickerRowPressed]}
             onPress={() => onPick(item)}
           >
-            <Text style={styles.pickerEmoji}>{item.emoji}</Text>
+            <Glyph emoji={item.emoji} size={24} color={colors.accent} />
             <View style={{ flex: 1 }}>
               <Text style={styles.pickerName}>{item.name}</Text>
               <Text style={styles.pickerMuscle}>{item.primaryMuscle}</Text>
@@ -618,6 +623,16 @@ const ExercisePicker: React.FC<{ onPick: (p: ExercisePreset) => void }> = ({ onP
 // ============================================================================
 // Helpers
 // ============================================================================
+/** Portada según el tipo de rutina (por su id). */
+function coverForRoutine(r: { id: string }): CoverKey {
+  const id = r.id;
+  if (/hiit|cardio/.test(id)) return "cardio";
+  if (/push|pull/.test(id)) return "free_weight";
+  if (/leg/.test(id)) return "machine";
+  if (/upper/.test(id)) return "cable";
+  return "calisthenic";
+}
+
 function currentDayOfWeek(): string {
   // America/Lima = UTC-5 sin DST. Calculamos el día de la semana en Lima
   // usando UTC + offset manual (sin depender del Intl ni del timezone del
@@ -638,16 +653,16 @@ function currentDayOfWeek(): string {
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  title: { color: colors.bright, fontSize: 32, fontWeight: "900", letterSpacing: -0.5 },
+  title: { color: colors.bright, fontSize: 32, fontFamily: "Inter-ExtraBold", letterSpacing: -0.5 },
   subtitle: { color: colors.textMuted, fontSize: 13, marginBottom: spacing.lg },
 
   // Alertas deload
   alertCard: { backgroundColor: "rgba(245, 158, 11, 0.12)", borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.lg, borderWidth: 1, borderColor: colors.warning },
-  alertTitle: { color: colors.warning, fontWeight: "800", fontSize: 14, marginBottom: 4 },
+  alertTitle: { color: colors.warning, fontFamily: "Inter-ExtraBold", fontSize: 14, marginBottom: 4 },
   alertText: { color: colors.bright, fontSize: 13, marginTop: 4 },
 
   // Sección
-  sectionTitle: { color: colors.bright, fontSize: 14, fontWeight: "800", letterSpacing: 1, marginBottom: spacing.md, marginTop: spacing.lg },
+  sectionTitle: { color: colors.bright, fontSize: 14, fontFamily: "Inter-ExtraBold", letterSpacing: 1, marginBottom: spacing.md, marginTop: spacing.lg },
 
   // Planificador semanal
   weekRow: {
@@ -658,8 +673,8 @@ const styles = StyleSheet.create({
     flex: 1, alignItems: "center", paddingVertical: 10,
     borderRadius: radius.md, gap: 4
   },
-  dayChipActive: { backgroundColor: colors.accent },
-  dayChipLabel: { color: colors.textMuted, fontSize: 12, fontWeight: "800" },
+  dayChipActive: { backgroundColor: colors.accent, ...glow(colors.accent) },
+  dayChipLabel: { color: colors.textMuted, fontSize: 12, fontFamily: "Inter-ExtraBold" },
   dayChipLabelActive: { color: colors.bg },
   dayDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.textDim },
   dayDotActive: { backgroundColor: colors.bg },
@@ -682,27 +697,27 @@ const styles = StyleSheet.create({
   },
   dayRoutineEmoji: { fontSize: 40 },
   dayRoutineEmojiEmpty: { fontSize: 36 },
-  dayRoutineDay: { color: colors.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase" },
-  dayRoutineName: { color: colors.bright, fontSize: 18, fontWeight: "900", marginTop: 2 },
+  dayRoutineDay: { color: colors.accent, fontSize: 11, fontFamily: "Inter-ExtraBold", letterSpacing: 1, textTransform: "uppercase" },
+  dayRoutineName: { color: colors.bright, fontSize: 24, fontFamily: "Inter-ExtraBold", marginTop: 2, letterSpacing: -0.3 },
   dayRoutineFocus: { color: colors.text, fontSize: 13, marginTop: 2 },
   dayRoutineMeta: { flexDirection: "row", gap: spacing.md, marginTop: 6, alignItems: "center" },
-  dayRoutineMetaText: { color: colors.textMuted, fontSize: 12, fontWeight: "700" },
+  dayRoutineMetaText: { color: colors.textMuted, fontSize: 12, fontFamily: "Inter-Bold" },
   dayRoutineEmptyText: { color: colors.textMuted, fontSize: 13, textAlign: "center" },
-  difficultyPill: { fontSize: 11, fontWeight: "800", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: colors.surface, overflow: "hidden" },
+  difficultyPill: { fontSize: 11, fontFamily: "Inter-ExtraBold", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, backgroundColor: colors.surface, overflow: "hidden" },
 
   // Tarjetas horizontales de rutinas sugeridas
   routineCardH: {
-    width: 180, backgroundColor: colors.surface, borderRadius: radius.lg,
-    padding: spacing.md, borderWidth: 1, borderColor: colors.dim,
-    position: "relative", overflow: "hidden"
+    width: 200, backgroundColor: colors.surface, borderRadius: radius.xl,
+    borderWidth: 1, borderColor: colors.line, overflow: "hidden"
   },
+  routineCardBg: { padding: spacing.md, paddingTop: spacing.xl, justifyContent: "flex-end", minHeight: 190 },
   routineCardStripe: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4 },
   routineEmoji: { fontSize: 32, marginBottom: 4 },
-  routineName: { color: colors.bright, fontSize: 15, fontWeight: "800" },
-  routineFocus: { color: colors.textMuted, fontSize: 12, marginTop: 2, minHeight: 32 },
+  routineName: { color: colors.bright, fontSize: 15, fontFamily: "Inter-ExtraBold" },
+  routineFocus: { color: colors.text, fontSize: 12, marginTop: 2, minHeight: 32 },
   routineMetaRow: { flexDirection: "row", gap: 4, marginTop: 6 },
-  routineMetaText: { color: colors.text, fontSize: 11, fontWeight: "700" },
-  routineSets: { color: colors.accent, fontSize: 11, fontWeight: "800", marginTop: 4 },
+  routineMetaText: { color: colors.text, fontSize: 11, fontFamily: "Inter-Bold" },
+  routineSets: { color: colors.accent, fontSize: 11, fontFamily: "Inter-ExtraBold", marginTop: 4 },
 
   // Botón rutina personal
   personalBtn: {
@@ -712,61 +727,61 @@ const styles = StyleSheet.create({
     marginVertical: spacing.lg
   },
   personalEmoji: { fontSize: 28 },
-  personalTitle: { color: colors.bright, fontSize: 16, fontWeight: "800" },
+  personalTitle: { color: colors.bright, fontSize: 16, fontFamily: "Inter-ExtraBold" },
   personalSub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-  personalCaret: { color: colors.textMuted, fontSize: 22, fontWeight: "900" },
+  personalCaret: { color: colors.textMuted, fontSize: 22, fontFamily: "Inter-ExtraBold" },
 
   // Doble progresión card
   card: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.lg, borderWidth: 1, borderColor: colors.dim },
-  cardTitle: { color: colors.bright, fontSize: 14, fontWeight: "800", letterSpacing: 1, marginBottom: spacing.md },
+  cardTitle: { color: colors.bright, fontSize: 14, fontFamily: "Inter-ExtraBold", letterSpacing: 1, marginBottom: spacing.md },
   suggRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 },
   suggName: { color: colors.text, fontSize: 14 },
-  suggRec: { fontSize: 14, fontWeight: "800" },
+  suggRec: { fontSize: 14, fontFamily: "Inter-ExtraBold" },
 
   // Tools
   toolsRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.lg },
-  toolBtn: { flex: 1, backgroundColor: colors.surface, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center", borderWidth: 1, borderColor: colors.dim, gap: 4 },
+  toolBtn: { flex: 1, backgroundColor: colors.bgCard, paddingVertical: spacing.lg, borderRadius: radius.lg, alignItems: "center", borderWidth: 1, borderColor: colors.dim, gap: 4 },
   toolEmoji: { fontSize: 18 },
-  toolText: { color: colors.accent, fontWeight: "800", fontSize: 12 },
+  toolText: { color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 12 },
 
   // Empty state
   emptyState: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.xl, alignItems: "center", borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.lg },
-  emptyStateTitle: { color: colors.bright, fontSize: 18, fontWeight: "900", marginBottom: spacing.xs },
+  emptyStateTitle: { color: colors.bright, fontSize: 18, fontFamily: "Inter-ExtraBold", marginBottom: spacing.xs },
   emptyStateText: { color: colors.textMuted, fontSize: 13, textAlign: "center", lineHeight: 19 },
 
   // Historial
-  workoutCard: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.dim },
+  workoutCard: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.line, borderLeftWidth: 3, borderLeftColor: colors.accent },
   workoutHeader: { flexDirection: "row", justifyContent: "space-between", marginBottom: 4 },
-  workoutName: { color: colors.bright, fontSize: 16, fontWeight: "700" },
+  workoutName: { color: colors.bright, fontSize: 16, fontFamily: "Inter-Bold" },
   workoutDate: { color: colors.textMuted, fontSize: 12 },
   workoutStats: { flexDirection: "row", gap: spacing.md },
-  workoutStat: { color: colors.accent, fontSize: 13, fontWeight: "700" },
-  inProgress: { color: colors.ok, fontSize: 11, fontWeight: "800", marginTop: 4 },
+  workoutStat: { color: colors.accent, fontSize: 13, fontFamily: "Inter-Bold" },
+  inProgress: { color: colors.ok, fontSize: 11, fontFamily: "Inter-ExtraBold", marginTop: 4 },
 
   // Modales
   modalContainer: { flex: 1, backgroundColor: colors.bg, padding: spacing.lg, paddingTop: spacing.xxl },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.lg },
-  modalTitle: { color: colors.bright, fontSize: 20, fontWeight: "800" },
-  modalTitleSmall: { color: colors.bright, fontSize: 18, fontWeight: "800" },
-  closeText: { color: colors.accent, fontWeight: "700", fontSize: 15 },
-  addBtnText: { color: colors.accent, fontWeight: "800", fontSize: 15 },
+  modalTitle: { color: colors.bright, fontSize: 20, fontFamily: "Inter-ExtraBold" },
+  modalTitleSmall: { color: colors.bright, fontSize: 18, fontFamily: "Inter-ExtraBold" },
+  closeText: { color: colors.accent, fontFamily: "Inter-Bold", fontSize: 15 },
+  addBtnText: { color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 15 },
 
   // Detalle rutina
   detailHeaderCard: { flexDirection: "row", gap: spacing.md, alignItems: "center", backgroundColor: colors.surfaceElevated, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.accent },
   detailEmoji: { fontSize: 44 },
-  detailName: { color: colors.bright, fontSize: 22, fontWeight: "900" },
+  detailName: { color: colors.bright, fontSize: 22, fontFamily: "Inter-ExtraBold" },
   detailFocus: { color: colors.text, fontSize: 13, marginTop: 2 },
   detailMetaRow: { flexDirection: "row", gap: 6, marginTop: 8, flexWrap: "wrap" },
-  detailMetaPill: { color: colors.text, fontSize: 11, fontWeight: "700", backgroundColor: colors.surface, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, overflow: "hidden", borderWidth: 1, borderColor: colors.dim },
+  detailMetaPill: { color: colors.text, fontSize: 11, fontFamily: "Inter-Bold", backgroundColor: colors.surface, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, overflow: "hidden", borderWidth: 1, borderColor: colors.dim },
 
   // Bloque de rutina
   blockCard: { flexDirection: "row", gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.dim },
   blockIndex: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
-  blockIndexText: { color: colors.bg, fontSize: 13, fontWeight: "900" },
+  blockIndexText: { color: colors.bg, fontSize: 13, fontFamily: "Inter-ExtraBold" },
   blockEmoji: { fontSize: 28 },
-  blockName: { color: colors.bright, fontSize: 16, fontWeight: "800" },
+  blockName: { color: colors.bright, fontSize: 16, fontFamily: "Inter-ExtraBold" },
   blockStatsRow: { flexDirection: "row", gap: 4, marginTop: 4, flexWrap: "wrap" },
-  blockStat: { color: colors.accent, fontSize: 12, fontWeight: "700" },
+  blockStat: { color: colors.accent, fontSize: 12, fontFamily: "Inter-Bold" },
   blockNotes: { color: colors.text, fontSize: 12, marginTop: 4, lineHeight: 17 },
   blockHint: { color: colors.concentric, fontSize: 12, marginTop: 4, lineHeight: 17 },
 
@@ -777,24 +792,24 @@ const styles = StyleSheet.create({
 
   // Editor rutina personal
   personalEmpty: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.xl, gap: spacing.sm },
-  personalEmptyTitle: { color: colors.bright, fontSize: 18, fontWeight: "900" },
+  personalEmptyTitle: { color: colors.bright, fontSize: 18, fontFamily: "Inter-ExtraBold" },
   personalEmptyText: { color: colors.textMuted, fontSize: 13, textAlign: "center", lineHeight: 19 },
   personalAddBtn: { backgroundColor: colors.accent, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.lg, marginTop: spacing.lg },
   personalAddBtnInline: { backgroundColor: colors.surface, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.lg, alignItems: "center", marginTop: spacing.lg, borderWidth: 1, borderColor: colors.accent },
-  personalAddBtnText: { color: colors.accent, fontWeight: "800", fontSize: 14 },
+  personalAddBtnText: { color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 14 },
 
   peBlock: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.dim },
   peBlockHeader: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginBottom: spacing.sm },
   peEmoji: { fontSize: 24 },
-  peName: { color: colors.bright, fontSize: 15, fontWeight: "800", flex: 1 },
-  peRemove: { color: colors.error, fontSize: 12, fontWeight: "700" },
+  peName: { color: colors.bright, fontSize: 15, fontFamily: "Inter-ExtraBold", flex: 1 },
+  peRemove: { color: colors.error, fontSize: 12, fontFamily: "Inter-Bold" },
   peFields: { flexDirection: "row", gap: spacing.sm },
   peField: { flex: 1 },
-  peFieldLabel: { color: colors.textMuted, fontSize: 10, fontWeight: "800", letterSpacing: 0.6, marginBottom: 4, textTransform: "uppercase" },
+  peFieldLabel: { color: colors.textMuted, fontSize: 10, fontFamily: "Inter-ExtraBold", letterSpacing: 0.6, marginBottom: 4, textTransform: "uppercase" },
   peFieldStepper: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: colors.dim, borderRadius: radius.md, padding: 4 },
   peFieldBtn: { width: 36, height: 36, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.08)", alignItems: "center", justifyContent: "center" },
-  peFieldBtnSign: { color: colors.bright, fontSize: 18, fontWeight: "900" },
-  peFieldValue: { color: colors.bright, fontSize: 16, fontWeight: "800", minWidth: 50, textAlign: "center" },
+  peFieldBtnSign: { color: colors.bright, fontSize: 18, fontFamily: "Inter-ExtraBold" },
+  peFieldValue: { color: colors.bright, fontSize: 16, fontFamily: "Inter-ExtraBold", minWidth: 50, textAlign: "center" },
 
   // Picker
   searchInput: {
@@ -805,7 +820,7 @@ const styles = StyleSheet.create({
   pickerRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.md, paddingHorizontal: spacing.sm },
   pickerRowPressed: { backgroundColor: colors.surface },
   pickerEmoji: { fontSize: 24 },
-  pickerName: { color: colors.bright, fontSize: 15, fontWeight: "700" },
+  pickerName: { color: colors.bright, fontSize: 15, fontFamily: "Inter-Bold" },
   pickerMuscle: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-  pickerCaret: { color: colors.textMuted, fontSize: 20, fontWeight: "900" }
+  pickerCaret: { color: colors.textMuted, fontSize: 20, fontFamily: "Inter-ExtraBold" }
 });

@@ -122,17 +122,17 @@ function renderPlates(stack: PlateStackItem[], side: "left" | "right") {
 
 const styles = StyleSheet.create({
   container: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.dim },
-  title: { color: colors.bright, fontSize: 18, fontWeight: "800", marginBottom: spacing.md },
+  title: { color: colors.bright, fontSize: 18, fontFamily: "Inter-ExtraBold", marginBottom: spacing.md },
   inputRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginBottom: spacing.md },
-  input: { flex: 1, backgroundColor: colors.bg, color: colors.bright, fontSize: 18, fontWeight: "700", paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim },
-  unit: { color: colors.textMuted, fontWeight: "700" },
+  input: { flex: 1, backgroundColor: colors.bg, color: colors.bright, fontSize: 18, fontFamily: "Inter-Bold", paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim },
+  unit: { color: colors.textMuted, fontFamily: "Inter-Bold" },
   barSection: { alignItems: "center", marginVertical: spacing.md },
   listSection: { marginTop: spacing.md },
-  sectionLabel: { color: colors.textMuted, fontSize: 11, fontWeight: "700", letterSpacing: 1, marginBottom: spacing.sm },
+  sectionLabel: { color: colors.textMuted, fontSize: 11, fontFamily: "Inter-Bold", letterSpacing: 1, marginBottom: spacing.sm },
   empty: { color: colors.textMuted, fontSize: 14, fontStyle: "italic" },
   plateRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: 4 },
   plateChip: { paddingHorizontal: spacing.sm + 4, paddingVertical: 4, borderRadius: radius.sm, borderWidth: 1 },
-  plateChipText: { fontWeight: "800", fontSize: 13 },
-  plateCount: { color: colors.bright, fontWeight: "700", fontSize: 16 },
+  plateChipText: { fontFamily: "Inter-ExtraBold", fontSize: 13 },
+  plateCount: { color: colors.bright, fontFamily: "Inter-Bold", fontSize: 16 },
   remainder: { color: colors.warning, fontSize: 12, marginTop: spacing.sm }
 });

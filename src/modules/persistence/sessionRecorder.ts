@@ -22,6 +22,12 @@ const SESSION_GAP_MS = 3 * 3600 * 1000;
 let activeWorkoutId: string | null = null;
 let lastSetAt = 0;
 
+/** Olvida la sesión en memoria (tras cerrar el entreno desde el resumen) para que la próxima serie abra uno nuevo. */
+export function resetActiveWorkout(): void {
+  activeWorkoutId = null;
+  lastSetAt = 0;
+}
+
 const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 // ---------------------------------------------------------------------------

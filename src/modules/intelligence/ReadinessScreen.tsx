@@ -75,7 +75,7 @@ export const ReadinessScreen: React.FC = () => {
   if (!ready) {
     return (
       <View style={styles.center}>
-        <Text style={{ color: colors.bright, fontSize: 22, fontWeight: "800", marginBottom: spacing.md }}>Sin datos todavía</Text>
+        <Text style={{ color: colors.bright, fontSize: 22, fontFamily: "Inter-ExtraBold", marginBottom: spacing.md }}>Sin datos todavía</Text>
         <Text style={{ color: colors.textMuted, fontSize: 14, textAlign: "center", paddingHorizontal: spacing.xl, lineHeight: 20 }}>
           Para calcular tu readiness necesitas:{"\n\n"}• Datos de sueño de Health Connect{"\n"}• Frecuencia cardíaca en reposo{"\n"}• Al menos 1 entreno registrado{"\n\n"}Concede permisos en la pestaña Salud y registra tu primer entreno en la pestaña Entrenos.
         </Text>
@@ -241,9 +241,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.dim
   },
-  gaugeLabel: { color: colors.textMuted, fontSize: 11, letterSpacing: 2, fontWeight: "800" },
-  gaugeValue: { fontSize: 88, fontWeight: "900", lineHeight: 100 },
-  gaugeLevel: { fontSize: 18, fontWeight: "800", letterSpacing: 2, marginTop: -4 },
+  gaugeLabel: { color: colors.textMuted, fontSize: 11, letterSpacing: 2, fontFamily: "Inter-ExtraBold" },
+  gaugeValue: { fontSize: 88, fontFamily: "Inter-ExtraBold", lineHeight: 100 },
+  gaugeLevel: { fontSize: 18, fontFamily: "Inter-ExtraBold", letterSpacing: 2, marginTop: -4 },
   recommendation: {
     color: colors.bright,
     fontSize: 15,
@@ -264,8 +264,8 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     alignItems: "center"
   },
-  factorLabel: { color: colors.textMuted, fontSize: 10, fontWeight: "700", letterSpacing: 0.8 },
-  factorScore: { fontSize: 26, fontWeight: "800", marginTop: 4 },
+  factorLabel: { color: colors.textMuted, fontSize: 10, fontFamily: "Inter-Bold", letterSpacing: 0.8 },
+  factorScore: { fontSize: 26, fontFamily: "Inter-ExtraBold", marginTop: 4 },
   factorValue: { color: colors.textMuted, fontSize: 10, marginTop: 4, textAlign: "center", lineHeight: 14 },
   section: {
     backgroundColor: colors.bgCard,
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     color: colors.bright,
     fontSize: 14,
-    fontWeight: "800",
+    fontFamily: "Inter-ExtraBold",
     marginBottom: spacing.md,
     letterSpacing: 1
   },
@@ -291,8 +291,8 @@ const styles = StyleSheet.create({
   rowBig: { paddingVertical: spacing.sm },
   label: { color: colors.textMuted, fontSize: 14 },
   labelBig: { fontSize: 16, color: colors.text },
-  value: { color: colors.bright, fontSize: 15, fontWeight: "700" },
-  valueBig: { fontSize: 22, fontWeight: "800" },
+  value: { color: colors.bright, fontSize: 15, fontFamily: "Inter-Bold" },
+  valueBig: { fontSize: 22, fontFamily: "Inter-ExtraBold" },
   divider: {
     height: 1,
     backgroundColor: colors.dim,
@@ -317,6 +317,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     borderLeftWidth: 3
   },
-  alertTitle: { color: colors.bright, fontSize: 14, fontWeight: "700" },
+  alertTitle: { color: colors.bright, fontSize: 14, fontFamily: "Inter-Bold" },
   alertMessage: { color: colors.text, fontSize: 13, marginTop: 4, lineHeight: 18 }
 });

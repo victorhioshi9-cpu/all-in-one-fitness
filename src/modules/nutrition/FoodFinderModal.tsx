@@ -202,7 +202,7 @@ export const FoodFinderModal: React.FC<Props> = ({ visible, initialQuery = "", o
                   <TextInput style={s.small} keyboardType="decimal-pad" value={ing.grams}
                     onChangeText={(v) => setRIngs((p) => p.map((x, j) => (j === i ? { ...x, grams: v } : x)))} />
                   <Text style={s.itemMeta}>{ing.food.serving_unit === "unidad" ? "unid" : ing.food.serving_unit}</Text>
-                  <Pressable onPress={() => setRIngs((p) => p.filter((_, j) => j !== i))}><Text style={{ color: colors.error, fontWeight: "800" }}>✕</Text></Pressable>
+                  <Pressable onPress={() => setRIngs((p) => p.filter((_, j) => j !== i))}><Text style={{ color: colors.error, fontFamily: "Inter-ExtraBold" }}>✕</Text></Pressable>
                 </View>
               ))}
               <Pressable style={s.btn} onPress={saveRecipe}><Text style={s.btnText}>Guardar receta</Text></Pressable>
@@ -234,27 +234,27 @@ export const FoodFinderModal: React.FC<Props> = ({ visible, initialQuery = "", o
 const s = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: colors.bg, paddingTop: 44 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
-  close: { color: colors.accent, fontSize: 15, fontWeight: "700" },
-  title: { color: colors.bright, fontSize: 17, fontWeight: "800" },
+  close: { color: colors.accent, fontSize: 15, fontFamily: "Inter-Bold" },
+  title: { color: colors.bright, fontSize: 17, fontFamily: "Inter-ExtraBold" },
   tabs: { flexDirection: "row", gap: 6, paddingHorizontal: spacing.lg },
   tab: { flex: 1, paddingVertical: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim, alignItems: "center" },
   tabOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  tabText: { color: colors.bright, fontSize: 11, fontWeight: "700" },
+  tabText: { color: colors.bright, fontSize: 11, fontFamily: "Inter-Bold" },
   msg: { color: colors.accent, fontSize: 12, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   input: { backgroundColor: colors.surface, color: colors.bright, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim, padding: spacing.md, fontSize: 14, marginBottom: spacing.sm },
   small: { backgroundColor: colors.bg, color: colors.bright, borderWidth: 1, borderColor: colors.dim, borderRadius: radius.sm, minWidth: 56, padding: 4, textAlign: "right" },
   label: { color: colors.textMuted, fontSize: 12, marginTop: spacing.sm, marginBottom: 4 },
   hint: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginVertical: spacing.sm },
-  section: { color: colors.accent, fontSize: 12, fontWeight: "800", marginTop: spacing.md, marginBottom: 4 },
+  section: { color: colors.accent, fontSize: 12, fontFamily: "Inter-ExtraBold", marginTop: spacing.md, marginBottom: 4 },
   item: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim, padding: spacing.md, marginBottom: 6 },
-  itemName: { color: colors.bright, fontSize: 14, fontWeight: "700" },
+  itemName: { color: colors.bright, fontSize: 14, fontFamily: "Inter-Bold" },
   itemMeta: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
   btn: { backgroundColor: colors.accent, borderRadius: radius.md, paddingVertical: spacing.md, alignItems: "center", marginTop: spacing.md },
-  btnText: { color: colors.bg, fontWeight: "800", fontSize: 14 },
+  btnText: { color: colors.bg, fontFamily: "Inter-ExtraBold", fontSize: 14 },
   btn2: { borderWidth: 1, borderColor: colors.accent, borderRadius: radius.md, paddingVertical: spacing.md, alignItems: "center", marginTop: spacing.sm },
-  btn2Text: { color: colors.accent, fontWeight: "700" },
+  btn2Text: { color: colors.accent, fontFamily: "Inter-Bold" },
   row: { flexDirection: "row", gap: 8 },
   chip: { borderWidth: 1, borderColor: colors.dim, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 8 },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { color: colors.bright, fontWeight: "700" }
+  chipText: { color: colors.bright, fontFamily: "Inter-Bold" }
 });

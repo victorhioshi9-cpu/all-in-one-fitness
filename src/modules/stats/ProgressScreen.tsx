@@ -15,6 +15,8 @@ import { addDays, dayLetter, shortDate, lastNDays } from "./days";
 import { dailyVolume, muscleVolume, periodStats, pctDelta, weeklyBuckets, weightNear } from "./aggregate";
 import { buildSummary } from "./summary";
 import { PhotoCompare } from "./PhotoCompare";
+import { useSettingsStore } from "@/store/settingsStore";
+import { recommendWeight } from "@/modules/measurements/bodyCalc";
 import { MUSCLE_LABEL, type MuscleId } from "@/modules/muscles/muscles";
 import { parseLocalISO } from "@/modules/intelligence/dateUtils";
 
@@ -26,6 +28,18 @@ export const ProgressScreen: React.FC = () => {
   const { bundle, loading, refresh } = useStats();
   const [range, setRange] = useState<Range>("week");
   const chartW = width - spacing.lg * 4;
+  // Peso objetivo recomendado (según composición corporal y objetivo) para dibujarlo como meta
+  const gender = useSettingsStore((st) => st.gender);
+  const heightCm = useSettingsStore((st) => st.heightCm);
+  const weightKg = useSettingsStore((st) => st.weightKg);
+  const goalKind = useSettingsStore((st) => st.goal);
+  const bfManual = useSettingsStore((st) => st.bodyFatManualPct);
+  const bfScale = useSettingsStore((st) => st.bodyFatScalePct);
+  const weightGoal = useMemo(() => {
+    if (!gender || !heightCm || !weightKg || !goalKind) return undefined;
+    const r = recommendWeight({ sex: gender, heightCm, weightKg, bodyFatPct: bfManual ?? bfScale ?? null, goal: goalKind });
+    return r.deltaKg !== 0 ? r.targetWeightKg : undefined;
+  }, [gender, heightCm, weightKg, goalKind, bfManual, bfScale]);
 
   const v = useMemo(() => {
     if (!bundle) return null;
@@ -129,6 +143,8 @@ export const ProgressScreen: React.FC = () => {
           points={v.wPts}
           width={chartW}
           unit=" kg"
+          goal={weightGoal}
+          goalLabel={weightGoal ? `Meta ${weightGoal} kg` : undefined}
           startLabel={v.wPts.length ? shortDate(v.wPts[0].day) : undefined}
           endLabel={v.wPts.length ? shortDate(v.wPts[v.wPts.length - 1].day) : undefined}
         />
@@ -183,10 +199,10 @@ const CmpRow: React.FC<{ label: string; a: string; b: string; d: number | null; 
   <View style={[styles.cmpRow, styles.sumBorder]}>
     <Text style={styles.cmpLabel}>{label}</Text>
     <Text style={styles.cmpVal}>{a}</Text>
-    <Text style={[styles.cmpVal, { color: colors.bright, fontWeight: "800" }]}>{b}</Text>
+    <Text style={[styles.cmpVal, { color: colors.bright, fontFamily: "Inter-ExtraBold" }]}>{b}</Text>
     <View style={styles.cmpDelta}>
       {neutral && d !== null
-        ? <Text style={{ color: colors.textMuted, fontSize: 12, fontWeight: "800" }}>{d > 0 ? "+" : ""}{d.toFixed(decimals)}{suffix}</Text>
+        ? <Text style={{ color: colors.textMuted, fontSize: 12, fontFamily: "Inter-ExtraBold" }}>{d > 0 ? "+" : ""}{d.toFixed(decimals)}{suffix}</Text>
         : <DeltaPill delta={d} goodWhenUp={goodWhenUp} suffix={suffix} decimals={decimals} />}
     </View>
   </View>
@@ -198,18 +214,18 @@ const styles = StyleSheet.create({
   loading: { color: colors.textMuted, padding: spacing.xl, textAlign: "center" },
   rangeRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   trophyBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.accentDim, paddingHorizontal: spacing.md, paddingVertical: 7, borderRadius: radius.xl },
-  trophyText: { color: colors.accent, fontWeight: "800", fontSize: 12 },
+  trophyText: { color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 12 },
   syncing: { color: colors.textDim, fontSize: 11, marginTop: spacing.sm },
   sumRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md, paddingVertical: spacing.sm },
   sumBorder: { borderTopWidth: 1, borderTopColor: colors.line },
   sumText: { color: colors.text, flex: 1, fontSize: 14, lineHeight: 20 },
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.md },
   tile: { width: "48.5%", backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.line },
-  tileLabel: { color: colors.textMuted, fontSize: 12, fontWeight: "700" },
+  tileLabel: { color: colors.textMuted, fontSize: 12, fontFamily: "Inter-Bold" },
   tileValue: { ...type.metric, color: colors.bright, marginVertical: 2 },
   cardNote: { color: colors.textDim, fontSize: 11, marginTop: spacing.sm },
   cmpRow: { flexDirection: "row", alignItems: "center", paddingVertical: 8 },
-  cmpLabel: { flex: 1.3, color: colors.text, fontSize: 13, fontWeight: "600" },
+  cmpLabel: { flex: 1.3, color: colors.text, fontSize: 13, fontFamily: "Inter-SemiBold" },
   cmpVal: { flex: 1, textAlign: "right", color: colors.textMuted, fontSize: 13 },
   cmpDelta: { flex: 1, alignItems: "flex-end" }
 });

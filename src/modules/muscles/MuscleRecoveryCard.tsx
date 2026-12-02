@@ -123,13 +123,13 @@ const styles = StyleSheet.create({
   bodies: { flexDirection: "row", justifyContent: "space-around", marginTop: spacing.md },
   legend: { flexDirection: "row", justifyContent: "center", gap: spacing.md, marginTop: spacing.md, flexWrap: "wrap" },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
-  legendText: { color: colors.textMuted, fontSize: 11, fontWeight: "600" },
+  legendText: { color: colors.textMuted, fontSize: 11, fontFamily: "Inter-SemiBold" },
   dot: { width: 9, height: 9, borderRadius: 5 },
   empty: { color: colors.textMuted, textAlign: "center", marginTop: spacing.md, fontSize: 12 },
   row: {
     flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 6,
     borderTopWidth: 1, borderTopColor: colors.line, marginTop: 6
   },
-  rowName: { color: colors.text, fontWeight: "700", flex: 1 },
+  rowName: { color: colors.text, fontFamily: "Inter-Bold", flex: 1 },
   rowVal: { color: colors.textMuted, fontSize: 12 }
 });

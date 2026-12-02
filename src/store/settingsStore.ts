@@ -40,6 +40,8 @@ export interface OnboardingData {
   calorieAdjust?: number;
   /** Experiencia de entrenamiento (define volumen y frecuencia del plan). */
   experience?: Experience | null;
+  /** Cómo quiere que lo llamemos (saludo en Inicio). */
+  displayName?: string | null;
 }
 
 interface ComputedTargets {
@@ -148,6 +150,7 @@ function serialize(state: SettingsState): Record<string, unknown> {
     bodyFatScalePct: state.bodyFatScalePct,
     calorieAdjust: state.calorieAdjust,
     experience: state.experience,
+    displayName: state.displayName ?? null,
     // Computados (caché)
     bmrKcal: state.bmrKcal,
     targetKcalDay: state.targetKcalDay,
@@ -173,6 +176,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   activityLevel: null,
   bodyFatManualPct: null,
   bodyFatScalePct: null,
+  displayName: null,
   calorieAdjust: 0,
   experience: "intermediate",
 
@@ -197,7 +201,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           bodyFatManualPct: parsed.bodyFatManualPct ?? null,
           bodyFatScalePct: parsed.bodyFatScalePct ?? null,
           calorieAdjust: parsed.calorieAdjust ?? 0,
-          experience: parsed.experience ?? "intermediate"
+          experience: parsed.experience ?? "intermediate",
+          displayName: typeof parsed.displayName === "string" && parsed.displayName.trim() ? parsed.displayName.trim() : null
         };
         const targets = computeTargets(merged);
         set({ ...parsed, ...targets });
@@ -230,7 +235,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       bodyFatManualPct: data.bodyFatManualPct !== undefined ? data.bodyFatManualPct : get().bodyFatManualPct,
       bodyFatScalePct: get().bodyFatScalePct,
       calorieAdjust: get().calorieAdjust ?? 0,
-      experience: data.experience !== undefined ? data.experience : get().experience
+      experience: data.experience !== undefined ? data.experience : get().experience,
+      displayName: data.displayName !== undefined ? (data.displayName?.trim() || null) : get().displayName ?? null
     };
     const targets = computeTargets(merged);
     set({ ...merged, ...targets });

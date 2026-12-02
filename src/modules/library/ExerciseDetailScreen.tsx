@@ -15,7 +15,8 @@ import {
   MUSCLE_LABEL, CATEGORY_LABEL
 } from "@/modules/muscles/muscles";
 import { openDatabase, queryAsync } from "@/modules/persistence/db";
-import { Card, Chip, PrimaryButton, SectionHeader } from "@/components/ui";
+import { Card, Chip, PrimaryButton, SectionHeader, ImageHero } from "@/components/ui";
+import { exerciseImageSource } from "@/theme/images";
 import { Icon } from "@/components/Icon";
 import { LineChart } from "@/components/charts";
 import { computeDoubleProgression, type DoubleProgressionSuggestion } from "@/modules/entrenos/doubleProgression";
@@ -99,11 +100,13 @@ export const ExerciseDetailScreen: React.FC = () => {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.title}>{ex.name}</Text>
-      <View style={styles.chipsRow}>
-        <Chip label={CATEGORY_LABEL[ex.category]} icon={CATEGORY_ICON[ex.category]} />
-        <Chip label={level} color={LEVEL_COLOR[level]} active />
-      </View>
+      <ImageHero source={exerciseImageSource(ex.id, ex.category)} height={190}>
+        <Text style={styles.title}>{ex.name}</Text>
+        <View style={styles.chipsRow}>
+          <Chip label={CATEGORY_LABEL[ex.category]} icon={CATEGORY_ICON[ex.category]} />
+          <Chip label={level} color={LEVEL_COLOR[level]} active />
+        </View>
+      </ImageHero>
 
       <Card style={{ marginTop: spacing.lg, alignItems: "center" }} elevated>
         <BodyViewToggle view={view} onChange={setView} />
@@ -227,7 +230,7 @@ export const ExerciseDetailScreen: React.FC = () => {
               <View style={[styles.prRow, { marginTop: spacing.md, marginBottom: 0 }]}>
                 <Icon name="trending-up-outline" size={18} color={colors.accent} />
                 <Text style={styles.suggText}>
-                  Próxima vez: <Text style={{ color: colors.bright, fontWeight: "800" }}>{sugg.nextWeight} kg × {sugg.nextTargetReps}</Text>
+                  Próxima vez: <Text style={{ color: colors.bright, fontFamily: "Inter-ExtraBold" }}>{sugg.nextWeight} kg × {sugg.nextTargetReps}</Text>
                   {"\n"}<Text style={styles.muted}>{sugg.reason}</Text>
                 </Text>
               </View>
@@ -278,30 +281,30 @@ const styles = StyleSheet.create({
   legend: { flexDirection: "row", gap: spacing.lg, marginTop: spacing.md },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { color: colors.textMuted, fontSize: 12, fontWeight: "600" },
+  legendText: { color: colors.textMuted, fontSize: 12, fontFamily: "Inter-SemiBold" },
   cardioNote: { color: colors.textMuted, fontSize: 12, marginTop: spacing.sm },
   tipCard: { flexDirection: "row", gap: spacing.md, alignItems: "center" },
   tipText: { color: colors.text, flex: 1, fontSize: 15, lineHeight: 21 },
   muted: { color: colors.textMuted },
-  chartTitle: { color: colors.textMuted, fontSize: 12, fontWeight: "700", marginBottom: spacing.sm },
+  chartTitle: { color: colors.textMuted, fontSize: 12, fontFamily: "Inter-Bold", marginBottom: spacing.sm },
   suggText: { color: colors.text, flex: 1, fontSize: 14, lineHeight: 20 },
   prRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: spacing.md },
-  prText: { color: colors.bright, fontWeight: "800", fontSize: 15 },
+  prText: { color: colors.bright, fontFamily: "Inter-ExtraBold", fontSize: 15 },
   histRow: {
     flexDirection: "row", justifyContent: "space-between", paddingVertical: 8,
     borderTopWidth: 1, borderTopColor: colors.line
   },
   histDate: { color: colors.textMuted, fontSize: 13 },
-  histVal: { color: colors.bright, fontWeight: "700", fontSize: 14 },
+  histVal: { color: colors.bright, fontFamily: "Inter-Bold", fontSize: 14 },
   relCard: {
     width: 120, backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.md,
     borderWidth: 1, borderColor: colors.line, gap: 8
   },
-  relName: { color: colors.text, fontSize: 13, fontWeight: "700" },
+  relName: { color: colors.text, fontSize: 13, fontFamily: "Inter-Bold" },
   animNote: { color: colors.textDim, fontSize: 11, marginTop: spacing.sm },
   stepRow: { flexDirection: "row", gap: spacing.md, alignItems: "flex-start", paddingVertical: spacing.sm },
   stepBorder: { borderTopWidth: 1, borderTopColor: colors.line },
   stepNum: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.accentDim, alignItems: "center", justifyContent: "center" },
-  stepNumText: { color: colors.accent, fontWeight: "800", fontSize: 12 },
+  stepNumText: { color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 12 },
   stepText: { color: colors.text, flex: 1, fontSize: 14, lineHeight: 20 }
 });

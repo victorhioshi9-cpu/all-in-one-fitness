@@ -22,7 +22,7 @@
  *   - "No detectado" cuando HC realmente está instalado (Android 13-).
  *   - Crash al pedir permisos (la actividad no tenía el intent filter correcto).
  *
- * Se declara en app.config.ts -> plugins: ["./plugins/with-health-connect-queries"].
+ * Se declara en app.config.js -> plugins: ["./plugins/with-health-connect-queries"].
  */
 const { withAndroidManifest } = require("expo/config-plugins");
 
@@ -168,7 +168,7 @@ module.exports = function withHealthConnectQueries(config) {
     // en la lista de apps que pueden pedir acceso a Health Connect.
     // Lista completa de permisos HC: https://developer.android.com/reference/kotlin/androidx/health/connect/client/permission/HealthPermission
     const HEALTH_PERMISSIONS = [
-      // Read permissions (todas las que pedimos en app.config.ts readTypes)
+      // Read permissions (todas las que pedimos en app.config.js readTypes)
       "android.permission.health.READ_STEPS",
       "android.permission.health.READ_HEART_RATE",
       "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
@@ -183,7 +183,7 @@ module.exports = function withHealthConnectQueries(config) {
       "android.permission.health.READ_EXERCISE",
       "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND",
       "android.permission.health.READ_HEALTH_DATA_HISTORY",
-      // Write permissions (todas las que pedimos en app.config.ts writeTypes)
+      // Write permissions (todas las que pedimos en app.config.js writeTypes)
       "android.permission.health.WRITE_EXERCISE",
       "android.permission.health.WRITE_ACTIVE_CALORIES_BURNED",
       "android.permission.health.WRITE_TOTAL_CALORIES_BURNED",

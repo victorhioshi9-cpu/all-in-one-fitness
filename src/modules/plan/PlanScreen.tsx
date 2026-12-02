@@ -60,11 +60,11 @@ export const PlanScreen: React.FC = () => {
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-      <Text style={styles.h1}>🎯 {plan.goalLabel}</Text>
+      <Text style={styles.h1}>{plan.goalLabel}</Text>
       <Text style={styles.headline}>{plan.headline}</Text>
 
       {plan.warnings.map((w, i) => (
-        <View key={i} style={styles.warn}><Text style={styles.warnText}>⚠️ {w}</Text></View>
+        <View key={i} style={styles.warn}><Text style={styles.warnText}>{w}</Text></View>
       ))}
 
       {/* Composición */}
@@ -76,7 +76,7 @@ export const PlanScreen: React.FC = () => {
       </View>
 
       {/* Nutrición */}
-      <Text style={styles.h2}>🍽 Nutrición diaria</Text>
+      <Text style={styles.h2}>Nutrición diaria</Text>
       <View style={styles.card}>
         <Row k="Metabolismo basal" v={`${plan.calories.bmr} kcal`} />
         <Row k="Gasto total estimado" v={`${plan.calories.tdee} kcal`} />
@@ -90,7 +90,7 @@ export const PlanScreen: React.FC = () => {
       </View>
 
       {/* Entrenamiento */}
-      <Text style={styles.h2}>🏋️ Entrenamiento · {t.splitName}</Text>
+      <Text style={styles.h2}>Entrenamiento · {t.splitName}</Text>
       <View style={styles.card}>
         <Row k="Días / semana" v={`${t.daysPerWeek}`} />
         <Row k="Repeticiones" v={t.repRange} />
@@ -112,7 +112,7 @@ export const PlanScreen: React.FC = () => {
       ))}
 
       {/* Actividad y recuperación */}
-      <Text style={styles.h2}>🚶 Actividad y recuperación</Text>
+      <Text style={styles.h2}>Actividad y recuperación</Text>
       <View style={styles.card}>
         <Row k="Pasos diarios" v={plan.stepsTarget.toLocaleString()} />
         <Row k="Sueño" v={plan.sleepHours} />
@@ -120,17 +120,17 @@ export const PlanScreen: React.FC = () => {
       </View>
 
       {plan.notes.map((n, i) => (
-        <Text key={i} style={styles.note}>💡 {n}</Text>
+        <Text key={i} style={styles.note}>{n}</Text>
       ))}
 
       <Pressable style={styles.btn} onPress={() => navigation.navigate("WeeklyCoach")}>
-        <Text style={styles.btnText}>📈 Coach semanal y ajuste de calorías</Text>
+        <Text style={styles.btnText}>Coach semanal y ajuste de calorías</Text>
       </Pressable>
       <Pressable style={styles.btn} onPress={() => navigation.navigate("MealPlan")}>
-        <Text style={styles.btnText}>🍽 Generar mi menú del día</Text>
+        <Text style={styles.btnText}>Generar mi menú del día</Text>
       </Pressable>
       <Pressable style={styles.btn} onPress={() => navigation.navigate("Physique")}>
-        <Text style={styles.btnText}>📸 Analizar mi físico con foto</Text>
+        <Text style={styles.btnText}>Analizar mi físico con foto</Text>
       </Pressable>
       <Text style={styles.disclaimer}>
         Guía general basada en tus datos; no sustituye a un médico, nutricionista o entrenador.
@@ -158,29 +158,29 @@ const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl },
   center: { flex: 1, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center", padding: spacing.lg },
-  h1: { color: colors.bright, fontSize: 24, fontWeight: "800" },
+  h1: { color: colors.bright, fontSize: 24, fontFamily: "Inter-ExtraBold" },
   headline: { color: colors.textMuted, fontSize: 13, marginTop: 4, marginBottom: spacing.md, lineHeight: 19 },
-  h2: { color: colors.bright, fontSize: 17, fontWeight: "800", marginTop: spacing.lg, marginBottom: spacing.sm },
+  h2: { color: colors.bright, fontSize: 17, fontFamily: "Inter-ExtraBold", marginTop: spacing.lg, marginBottom: spacing.sm },
   muted: { color: colors.textMuted, fontSize: 13, textAlign: "center" },
   warn: { backgroundColor: "rgba(245,158,11,0.12)", borderColor: "rgba(245,158,11,0.4)", borderWidth: 1, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm },
   warnText: { color: colors.bright, fontSize: 12, lineHeight: 18 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   stat: { width: "48%", backgroundColor: colors.bgCard, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim, padding: spacing.md, alignItems: "center" },
   statLabel: { color: colors.textMuted, fontSize: 11 },
-  statValue: { color: colors.bright, fontSize: 20, fontWeight: "900", marginTop: 2, textAlign: "center" },
+  statValue: { color: colors.bright, fontSize: 20, fontFamily: "Inter-ExtraBold", marginTop: 2, textAlign: "center" },
   statSub: { color: colors.textMuted, fontSize: 10, marginTop: 2 },
   card: { backgroundColor: colors.bgCard, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.dim, padding: spacing.md, marginBottom: spacing.sm },
   row: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 5 },
   rowK: { color: colors.textMuted, fontSize: 13, flex: 1 },
-  rowV: { color: colors.bright, fontSize: 14, fontWeight: "700", flex: 1.2, textAlign: "right" },
+  rowV: { color: colors.bright, fontSize: 14, fontFamily: "Inter-Bold", flex: 1.2, textAlign: "right" },
   sep: { height: 1, backgroundColor: colors.dim, marginVertical: spacing.sm },
   small: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: spacing.sm },
-  dayTitle: { color: colors.bright, fontSize: 14, fontWeight: "800", marginBottom: spacing.sm },
+  dayTitle: { color: colors.bright, fontSize: 14, fontFamily: "Inter-ExtraBold", marginBottom: spacing.sm },
   exRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 },
   exName: { color: colors.bright, fontSize: 13, flex: 1 },
-  exSets: { color: colors.accent, fontSize: 13, fontWeight: "700" },
+  exSets: { color: colors.accent, fontSize: 13, fontFamily: "Inter-Bold" },
   note: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: spacing.sm },
   btn: { backgroundColor: colors.accent, borderRadius: radius.md, paddingVertical: spacing.md, alignItems: "center", marginTop: spacing.lg },
-  btnText: { color: colors.bg, fontWeight: "800", fontSize: 15 },
+  btnText: { color: colors.bg, fontFamily: "Inter-ExtraBold", fontSize: 15 },
   disclaimer: { color: colors.dim, fontSize: 11, textAlign: "center", marginTop: spacing.md }
 });

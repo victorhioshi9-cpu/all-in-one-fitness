@@ -16,7 +16,7 @@
  * o con customizaciones manuales) en los que no se inyecta. Este plugin es
  * idempotente y no duplica la línea si ya existe.
  *
- * Declarado en app.config.ts -> plugins: ["./plugins/with-health-connect-delegate"].
+ * Declarado en app.config.js -> plugins: ["./plugins/with-health-connect-delegate"].
  */
 const { withMainActivity } = require("expo/config-plugins");
 

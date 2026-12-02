@@ -188,8 +188,8 @@ export const PoseAnimator: React.FC<{
 const styles = StyleSheet.create({
   controls: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.sm },
   phase: { backgroundColor: colors.accentDim, paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.xl, minWidth: 90, alignItems: "center" },
-  phaseText: { color: colors.accent, fontWeight: "800", fontSize: 13 },
+  phaseText: { color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 13 },
   ctrlBtn: { backgroundColor: colors.surface, borderRadius: radius.xl, paddingHorizontal: spacing.md, paddingVertical: 6, borderWidth: 1, borderColor: colors.line },
   ctrlOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  ctrlText: { color: colors.bright, fontWeight: "800", fontSize: 12 }
+  ctrlText: { color: colors.bright, fontFamily: "Inter-ExtraBold", fontSize: 12 }
 });

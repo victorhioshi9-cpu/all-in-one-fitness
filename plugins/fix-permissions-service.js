@@ -23,7 +23,7 @@
  *     mediante regex reemplazo, que es robusto a whitespace/encoding.
  *   - Idempotente: si el archivo ya está parcheado, no hace nada.
  *
- * Declarado en app.config.ts -> plugins: ["./plugins/fix-permissions-service"].
+ * Declarado en app.config.js -> plugins: ["./plugins/fix-permissions-service"].
  */
 const fs = require("fs");
 const path = require("path");

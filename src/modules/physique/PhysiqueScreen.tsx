@@ -166,7 +166,7 @@ export const PhysiqueScreen: React.FC = () => {
           {count !== null ? <Text style={styles.count}>{count}</Text> : (
             <View style={{ gap: spacing.sm }}>
               <Pressable style={styles.btn} onPress={() => { buf.current = []; setCount(5); }}><Text style={styles.btnText}>Foto en 5 s</Text></Pressable>
-              <Pressable style={styles.btn2} onPress={() => setPos((p) => (p === "back" ? "front" : "back"))}><Text style={styles.btn2Text}>🔄 Cambiar cámara</Text></Pressable>
+              <Pressable style={styles.btn2} onPress={() => setPos((p) => (p === "back" ? "front" : "back"))}><Text style={styles.btn2Text}>Cambiar cámara</Text></Pressable>
               <Pressable style={styles.btn2} onPress={() => setCamOn(false)}><Text style={styles.btn2Text}>Cancelar</Text></Pressable>
             </View>
           )}
@@ -178,7 +178,7 @@ export const PhysiqueScreen: React.FC = () => {
   const r = current?.report;
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={{ padding: spacing.lg }}>
-      <Text style={styles.h1}>📸 Análisis físico</Text>
+      <Text style={styles.h1}>Análisis físico</Text>
       <Text style={styles.muted}>
         Mide proporciones y simetría desde tu foto y, junto con tu peso, IMC y % de grasa, te dice si enfocarte en perder, ganar o mejorar. Es orientativo; la foto no estima el % de grasa. Las fotos se quedan en tu teléfono.
       </Text>
@@ -266,30 +266,30 @@ export const PhysiqueScreen: React.FC = () => {
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center", padding: spacing.lg },
-  h1: { color: colors.bright, fontSize: 24, fontWeight: "800", marginBottom: spacing.sm },
-  h2: { color: colors.bright, fontSize: 17, fontWeight: "800", marginTop: spacing.lg, marginBottom: spacing.sm },
+  h1: { color: colors.bright, fontSize: 24, fontFamily: "Inter-ExtraBold", marginBottom: spacing.sm },
+  h2: { color: colors.bright, fontSize: 17, fontFamily: "Inter-ExtraBold", marginTop: spacing.lg, marginBottom: spacing.sm },
   muted: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
   btn: { backgroundColor: colors.accent, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.lg, alignItems: "center", marginTop: spacing.md },
-  btnText: { color: colors.bg, fontWeight: "800", fontSize: 15 },
+  btnText: { color: colors.bg, fontFamily: "Inter-ExtraBold", fontSize: 15 },
   btn2: { backgroundColor: "rgba(8,10,14,0.85)", borderRadius: radius.md, paddingVertical: spacing.md, alignItems: "center", borderWidth: 1, borderColor: colors.dim },
-  btn2Text: { color: colors.bright, fontWeight: "700" },
+  btn2Text: { color: colors.bright, fontFamily: "Inter-Bold" },
   overlay: { ...StyleSheet.absoluteFillObject, justifyContent: "space-between", alignItems: "center", padding: spacing.lg, paddingTop: 50, paddingBottom: 40 },
   tip: { color: "#fff", backgroundColor: "rgba(8,10,14,0.8)", padding: spacing.sm, borderRadius: radius.sm, textAlign: "center", fontSize: 12 },
-  count: { color: "#fff", fontSize: 120, fontWeight: "900" },
+  count: { color: "#fff", fontSize: 120, fontFamily: "Inter-ExtraBold" },
   card: { backgroundColor: colors.bgCard, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.dim, padding: spacing.md, marginTop: spacing.lg },
   photo: { width: "100%", height: 320, borderRadius: radius.md, marginBottom: spacing.md },
-  verdict: { color: colors.accent, fontSize: 18, fontWeight: "800", marginBottom: spacing.sm },
+  verdict: { color: colors.accent, fontSize: 18, fontFamily: "Inter-ExtraBold", marginBottom: spacing.sm },
   item: { marginTop: spacing.sm },
-  itemTitle: { color: colors.bright, fontSize: 14, fontWeight: "700" },
+  itemTitle: { color: colors.bright, fontSize: 14, fontFamily: "Inter-Bold" },
   hRow: { flexDirection: "row", gap: spacing.md, alignItems: "center", backgroundColor: colors.bgCard, borderRadius: radius.md, padding: spacing.sm, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.dim },
   thumb: { width: 56, height: 72, borderRadius: radius.sm },
   formRow: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md, alignItems: "flex-end" },
-  label: { color: colors.textMuted, fontSize: 12, fontWeight: "700", marginBottom: 4 },
+  label: { color: colors.textMuted, fontSize: 12, fontFamily: "Inter-Bold", marginBottom: 4 },
   input: { backgroundColor: colors.surface, color: colors.bright, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 10, fontSize: 16, borderWidth: 1, borderColor: colors.dim },
   seg: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 10, alignItems: "center", borderWidth: 1, borderColor: colors.dim },
   segOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  segText: { color: colors.bright, fontWeight: "700", fontSize: 13 },
+  segText: { color: colors.bright, fontFamily: "Inter-Bold", fontSize: 13 },
   delBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderWidth: 1, borderColor: colors.error, borderRadius: radius.md, paddingVertical: 10, marginTop: spacing.lg },
-  delText: { color: colors.error, fontWeight: "800", fontSize: 13 },
+  delText: { color: colors.error, fontFamily: "Inter-ExtraBold", fontSize: 13 },
   trash: { padding: spacing.sm }
 });

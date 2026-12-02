@@ -22,6 +22,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     padding: spacing.lg
   },
-  title: { color: colors.bright, fontSize: 22, fontWeight: "700" },
+  title: { color: colors.bright, fontSize: 22, fontFamily: "Inter-Bold" },
   subtitle: { color: colors.textMuted, marginTop: 8 }
 });

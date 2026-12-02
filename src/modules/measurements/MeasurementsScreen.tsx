@@ -7,7 +7,8 @@ import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { View, Text, ScrollView, StyleSheet, Pressable, Alert, KeyboardAvoidingView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, spacing, radius } from "@/theme/colors";
-import { Card, SectionHeader, PrimaryButton, NumberField, FadeIn } from "@/components/ui";
+import { Card, SectionHeader, PrimaryButton, NumberField, FadeIn, BottomSheet, EmptyState } from "@/components/ui";
+import { Icon } from "@/components/Icon";
 import { useSettingsStore } from "@/store/settingsStore";
 import {
   summarize, recommendWeight, diffMeasures,
@@ -36,6 +37,7 @@ export const MeasurementsScreen: React.FC = () => {
   const [vals, setVals] = useState<Measures>({});
   const [history, setHistory] = useState<MeasureRow[]>([]);
   const [saving, setSaving] = useState(false);
+  const [showTips, setShowTips] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -95,7 +97,12 @@ export const MeasurementsScreen: React.FC = () => {
         keyboardShouldPersistTaps="handled"
       >
         <FadeIn>
-          <Text style={s.title}>Medidas corporales</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text style={s.title}>Medidas corporales</Text>
+            <Pressable onPress={() => setShowTips(true)} hitSlop={10} style={s.helpBtn}>
+              <Icon name="help-circle-outline" size={22} color={colors.accent} />
+            </Pressable>
+          </View>
           <Text style={s.sub}>
             Toca un número para escribirlo. Con cintura y cuello{needsHip ? " (y cadera)" : ""} calculamos tu % de grasa
             y ajustamos tus recomendaciones.
@@ -173,6 +180,15 @@ export const MeasurementsScreen: React.FC = () => {
           )}
         </View>
 
+        {history.length === 0 && (
+          <EmptyState
+            icon="resize-outline"
+            title="Aún no guardas medidas"
+            subtitle="Escribe cintura y cuello (y cadera si eres mujer), toca «Guardar medidas» y aquí verás cómo cambian semana a semana."
+            style={{ marginTop: spacing.lg }}
+          />
+        )}
+
         {history.length > 0 && (
           <>
             <SectionHeader title="Historial" />
@@ -199,6 +215,23 @@ export const MeasurementsScreen: React.FC = () => {
           </>
         )}
       </ScrollView>
+
+      <BottomSheet visible={showTips} onClose={() => setShowTips(false)} title="Cómo medirte bien">
+        {[
+          ["Cuándo", "Siempre a la misma hora, mejor en ayunas y por la mañana."],
+          ["Cinta", "Pegada a la piel, sin apretar y paralela al suelo."],
+          ["Cintura", "A la altura del ombligo, tras soltar el aire (sin meter barriga)."],
+          ["Cuello", "Justo debajo de la nuez, cinta horizontal."],
+          ["Cadera", "En la parte más ancha de los glúteos."],
+          ["Brazo / muslo", "Brazo relajado a medio bíceps; muslo en la parte alta."]
+        ].map(([k, v]) => (
+          <View key={k} style={{ flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm }}>
+            <Text style={{ color: colors.accent, fontFamily: "Inter-ExtraBold", width: 92 }}>{k}</Text>
+            <Text style={{ color: colors.text, flex: 1, lineHeight: 19 }}>{v}</Text>
+          </View>
+        ))}
+        <PrimaryButton label="Entendido" onPress={() => setShowTips(false)} style={{ marginTop: spacing.md }} />
+      </BottomSheet>
     </KeyboardAvoidingView>
   );
 };
@@ -213,6 +246,7 @@ const Metric: React.FC<{ label: string; value: string; sub?: string | null }> = 
 
 const s = StyleSheet.create({
   title: { color: colors.bright, fontSize: 30, fontFamily: "Inter-ExtraBold", letterSpacing: -0.5 },
+  helpBtn: { padding: 4 },
   sub: { color: colors.textMuted, fontSize: 14, marginTop: 6, lineHeight: 20 },
   warn: { color: colors.accent, fontSize: 13, lineHeight: 18 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },

@@ -16,11 +16,12 @@
 import React, { useMemo, useState } from "react";
 import {
   View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions,
-  KeyboardAvoidingView, Platform, Modal
+  KeyboardAvoidingView, Platform, Modal, TextInput
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, spacing, radius } from "@/theme/colors";
 import { NumberField } from "@/components/ui";
+import { Glyph } from "@/components/Icon";
 import { AccountScreen } from "@/modules/account/AccountScreen";
 import { navyBodyFat } from "@/modules/measurements/bodyCalc";
 import { saveMeasurements } from "@/modules/measurements/measurementsRepo";
@@ -39,6 +40,7 @@ export const OnboardingScreen: React.FC = () => {
 
   const [step, setStep] = useState(0);
   const [showAccount, setShowAccount] = useState(false);
+  const [displayName, setDisplayName] = useState("");
 
   // Estado local por wizard (se persiste al finalizar).
   const [gender, setGender] = useState<Gender | null>(null);
@@ -76,6 +78,7 @@ export const OnboardingScreen: React.FC = () => {
     if (!gender || !activityLevel || !goal) return;
     setOnboardingData({
       heightCm, weightKg, ageYears, gender, goal, activityLevel,
+      displayName: displayName.trim() || null,
       ...(bodyFatEst !== null ? { bodyFatManualPct: bodyFatEst } : {})
     });
     // Guarda peso y medidas como primer registro (best-effort: no bloquea el onboarding).
@@ -107,7 +110,7 @@ export const OnboardingScreen: React.FC = () => {
         >
           {/* Header */}
           <View style={styles.brandRow}>
-            <Text style={styles.brandEmoji}>🏋️</Text>
+            <View style={styles.brandIcon}><Glyph emoji="🏋️" size={26} color="#08080c" /></View>
             <View>
               <Text style={styles.brandTitle}>All-in-One Fitness</Text>
               <Text style={styles.brandSub}>Configura tu perfil en 5 pasos</Text>
@@ -117,7 +120,7 @@ export const OnboardingScreen: React.FC = () => {
           {/* ¿Ya tienes cuenta? Restaura tus datos tras reinstalar */}
           {step === 0 && (
             <Pressable style={styles.accountLink} onPress={() => setShowAccount(true)} hitSlop={8}>
-              <Text style={styles.accountLinkText}>☁️ ¿Ya tienes cuenta? Inicia sesión y recupera tus datos</Text>
+              <Text style={styles.accountLinkText}>¿Ya tienes cuenta? Inicia sesión y recupera tus datos</Text>
             </Pressable>
           )}
 
@@ -139,6 +142,16 @@ export const OnboardingScreen: React.FC = () => {
           </Text>
 
           {/* Steps */}
+          {step === 0 && (
+            <View style={styles.nameBox}>
+              <Text style={styles.nameLabel}>¿Cómo te llamas? (opcional)</Text>
+              <TextInput
+                style={styles.nameInput} value={displayName} onChangeText={setDisplayName}
+                placeholder="Tu nombre" placeholderTextColor={colors.textDim}
+                maxLength={24} autoCapitalize="words" returnKeyType="done"
+              />
+            </View>
+          )}
           {step === 0 && (
             <GenderStep gender={gender} onSelect={setGender} />
           )}
@@ -256,7 +269,7 @@ const GenderCard: React.FC<{
     style={[styles.optionCard, active && styles.optionCardActive]}
     onPress={onPress}
   >
-    <Text style={[styles.optionEmoji, active && styles.optionEmojiActive]}>{emoji}</Text>
+    <View style={[styles.optionEmoji, active && styles.optionEmojiActive]}><Glyph emoji={emoji} size={34} color={active ? colors.accent : colors.textMuted} /></View>
     <Text style={[styles.optionLabel, active && styles.optionLabelActive]}>{label}</Text>
     <Text style={styles.optionDesc}>{desc}</Text>
   </Pressable>
@@ -402,7 +415,7 @@ const ActivityStep: React.FC<{
             style={[styles.activityChip, active && styles.activityChipActive]}
             onPress={() => onSelect(opt.value)}
           >
-            <Text style={styles.activityEmoji}>{opt.emoji}</Text>
+            <View style={styles.activityEmoji}><Glyph emoji={opt.emoji} size={24} color={active ? colors.accent : colors.textMuted} /></View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.activityLabel, active && styles.activityLabelActive]}>{opt.label}</Text>
               <Text style={styles.activityDesc}>{opt.desc}</Text>
@@ -473,13 +486,13 @@ const GoalStep: React.FC<{
           style={[styles.goalCard, active && styles.goalCardActive]}
           onPress={() => onSelect(opt.value)}
         >
-          <Text style={[styles.goalEmoji, active && styles.goalEmojiActive]}>{opt.emoji}</Text>
+          <View style={[styles.goalEmoji, active && styles.goalEmojiActive]}><Glyph emoji={opt.emoji} size={28} color={active ? colors.accent : colors.textMuted} /></View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.goalLabel, active && styles.goalLabelActive]}>{opt.label}</Text>
             <Text style={styles.goalDesc}>{opt.desc}</Text>
             <View style={styles.goalMetaRow}>
-              <Text style={styles.goalMeta}>📊 {opt.kcalDelta}</Text>
-              <Text style={styles.goalMeta}>🥩 {opt.protein}</Text>
+              <Text style={styles.goalMeta}>{opt.kcalDelta}</Text>
+              <Text style={styles.goalMeta}>{opt.protein}</Text>
             </View>
           </View>
           {active && <Text style={styles.goalCheck}>✓</Text>}
@@ -490,7 +503,7 @@ const GoalStep: React.FC<{
     {/* Resumen final con objetivos calculados */}
     {goal && targets.bmrKcal && (
       <View style={styles.summaryCard}>
-        <Text style={styles.summaryTitle}>📊 Tus metas diarias</Text>
+        <Text style={styles.summaryTitle}>Tus metas diarias</Text>
         <View style={styles.summaryGrid}>
           <SummaryStat
             label="BMR (reposo)" value={targets.bmrKcal} unit="kcal"
@@ -539,7 +552,7 @@ const styles = StyleSheet.create({
   // Brand
   brandRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginBottom: spacing.lg },
   brandEmoji: { fontSize: 36 },
-  brandTitle: { color: colors.bright, fontSize: 22, fontWeight: "900", letterSpacing: -0.3 },
+  brandTitle: { color: colors.bright, fontSize: 22, fontFamily: "Inter-ExtraBold", letterSpacing: -0.3 },
   brandSub: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
 
   // Progress
@@ -549,10 +562,10 @@ const styles = StyleSheet.create({
   },
   progressSegmentActive: { backgroundColor: colors.accent },
   progressSegmentCurrent: { backgroundColor: colors.accent, height: 6 },
-  progressLabel: { color: colors.textMuted, fontSize: 11, fontWeight: "700", marginBottom: spacing.xl },
+  progressLabel: { color: colors.textMuted, fontSize: 11, fontFamily: "Inter-Bold", marginBottom: spacing.xl },
 
   // Step header
-  stepTitle: { color: colors.bright, fontSize: 24, fontWeight: "900", marginBottom: spacing.xs },
+  stepTitle: { color: colors.bright, fontSize: 24, fontFamily: "Inter-ExtraBold", marginBottom: spacing.xs },
   stepSub: { color: colors.textMuted, fontSize: 13, lineHeight: 18, marginBottom: spacing.lg },
 
   // Step 1 - Gender
@@ -563,9 +576,9 @@ const styles = StyleSheet.create({
     minHeight: 160, justifyContent: "center"
   },
   optionCardActive: { borderColor: colors.accent, backgroundColor: "rgba(255,107,53,0.08)" },
-  optionEmoji: { fontSize: 48, marginBottom: spacing.sm },
+  optionEmoji: { marginBottom: spacing.sm },
   optionEmojiActive: { transform: [{ scale: 1.05 }] },
-  optionLabel: { color: colors.bright, fontSize: 16, fontWeight: "800", marginBottom: 4 },
+  optionLabel: { color: colors.bright, fontSize: 16, fontFamily: "Inter-ExtraBold", marginBottom: 4 },
   optionLabelActive: { color: colors.accent },
   optionDesc: { color: colors.textMuted, fontSize: 11 },
 
@@ -575,19 +588,26 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: radius.lg,
     padding: spacing.md, marginBottom: spacing.md, borderWidth: 1, borderColor: colors.dim
   },
-  measureLabel: { color: colors.bright, fontSize: 16, fontWeight: "800" },
+  measureLabel: { color: colors.bright, fontSize: 16, fontFamily: "Inter-ExtraBold" },
   measureUnit: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   measureStepper: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  nameBox: { marginBottom: spacing.lg },
+  nameLabel: { color: colors.textMuted, fontSize: 12, fontFamily: "Inter-Bold", marginBottom: 6 },
+  nameInput: {
+    backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg,
+    color: colors.bright, paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 16
+  },
+  brandIcon: { width: 46, height: 46, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.accent },
   accountLink: {
     marginBottom: spacing.lg, padding: spacing.md, borderRadius: radius.lg, alignItems: "center",
     borderWidth: 1, borderColor: colors.accent + "55", backgroundColor: colors.accentDim
   },
-  accountLinkText: { color: colors.accent, fontSize: 13, fontWeight: "700", textAlign: "center" },
+  accountLinkText: { color: colors.accent, fontSize: 13, fontFamily: "Inter-Bold", textAlign: "center" },
   bfBox: {
     marginTop: spacing.lg, padding: spacing.lg, borderRadius: radius.lg, alignItems: "center",
     backgroundColor: colors.accentDim, borderWidth: 1, borderColor: colors.accent + "55"
   },
-  bfValue: { color: colors.accent, fontSize: 40, fontWeight: "900" },
+  bfValue: { color: colors.accent, fontSize: 40, fontFamily: "Inter-ExtraBold" },
   bfLabel: { color: colors.textMuted, fontSize: 12, marginTop: 4, textAlign: "center" },
   measureValueInput: { borderBottomWidth: 2, borderBottomColor: colors.accent, minWidth: 84 },
   measureBtn: {
@@ -596,10 +616,10 @@ const styles = StyleSheet.create({
     minWidth: 64, minHeight: 56, paddingHorizontal: spacing.md
   },
   measureBtnPressed: { backgroundColor: colors.accentDim },
-  measureBtnSign: { color: colors.bright, fontSize: 26, fontWeight: "900" },
-  measureBtnStep: { color: colors.textMuted, fontSize: 10, fontWeight: "700" },
+  measureBtnSign: { color: colors.bright, fontSize: 26, fontFamily: "Inter-ExtraBold" },
+  measureBtnStep: { color: colors.textMuted, fontSize: 10, fontFamily: "Inter-Bold" },
   measureValue: {
-    color: colors.bright, fontSize: 32, fontWeight: "900", minWidth: 80, textAlign: "center",
+    color: colors.bright, fontSize: 32, fontFamily: "Inter-ExtraBold", minWidth: 80, textAlign: "center",
     fontVariant: ["tabular-nums"]
   },
 
@@ -611,11 +631,11 @@ const styles = StyleSheet.create({
     padding: spacing.md, borderWidth: 2, borderColor: colors.dim
   },
   activityChipActive: { borderColor: colors.accent, backgroundColor: "rgba(255,107,53,0.08)" },
-  activityEmoji: { fontSize: 28 },
-  activityLabel: { color: colors.bright, fontSize: 15, fontWeight: "800" },
+  activityEmoji: { width: 32, alignItems: "center" },
+  activityLabel: { color: colors.bright, fontSize: 15, fontFamily: "Inter-ExtraBold" },
   activityLabelActive: { color: colors.accent },
   activityDesc: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-  activityCheck: { color: colors.accent, fontSize: 18, fontWeight: "900" },
+  activityCheck: { color: colors.accent, fontSize: 18, fontFamily: "Inter-ExtraBold" },
 
   // Step 4 - Goals
   goalCard: {
@@ -624,29 +644,29 @@ const styles = StyleSheet.create({
     padding: spacing.md, marginBottom: spacing.sm, borderWidth: 2, borderColor: colors.dim
   },
   goalCardActive: { borderColor: colors.accent, backgroundColor: "rgba(255,107,53,0.08)" },
-  goalEmoji: { fontSize: 36 },
+  goalEmoji: { width: 40, alignItems: "center" },
   goalEmojiActive: { transform: [{ scale: 1.08 }] },
-  goalLabel: { color: colors.bright, fontSize: 17, fontWeight: "800" },
+  goalLabel: { color: colors.bright, fontSize: 17, fontFamily: "Inter-ExtraBold" },
   goalLabelActive: { color: colors.accent },
   goalDesc: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   goalMetaRow: { flexDirection: "row", gap: spacing.lg, marginTop: 6 },
-  goalMeta: { color: colors.text, fontSize: 11, fontWeight: "700" },
-  goalCheck: { color: colors.accent, fontSize: 22, fontWeight: "900" },
+  goalMeta: { color: colors.text, fontSize: 11, fontFamily: "Inter-Bold" },
+  goalCheck: { color: colors.accent, fontSize: 22, fontFamily: "Inter-ExtraBold" },
 
   // Summary card
   summaryCard: {
     backgroundColor: colors.surfaceElevated, borderRadius: radius.lg,
     padding: spacing.lg, marginTop: spacing.lg, borderWidth: 1, borderColor: colors.accent
   },
-  summaryTitle: { color: colors.bright, fontSize: 16, fontWeight: "900", marginBottom: spacing.md },
+  summaryTitle: { color: colors.bright, fontSize: 16, fontFamily: "Inter-ExtraBold", marginBottom: spacing.md },
   summaryGrid: { flexDirection: "row", gap: spacing.sm },
   summaryStat: {
     flex: 1, backgroundColor: colors.surface, borderRadius: radius.md,
     padding: spacing.md, alignItems: "center"
   },
-  summaryStatLabel: { color: colors.textMuted, fontSize: 10, fontWeight: "800", textTransform: "uppercase", letterSpacing: 0.6 },
-  summaryStatValue: { color: colors.accent, fontSize: 26, fontWeight: "900", marginTop: 4 },
-  summaryStatUnit: { color: colors.text, fontSize: 11, fontWeight: "700" },
+  summaryStatLabel: { color: colors.textMuted, fontSize: 10, fontFamily: "Inter-ExtraBold", textTransform: "uppercase", letterSpacing: 0.6 },
+  summaryStatValue: { color: colors.accent, fontSize: 26, fontFamily: "Inter-ExtraBold", marginTop: 4 },
+  summaryStatUnit: { color: colors.text, fontSize: 11, fontFamily: "Inter-Bold" },
   summaryStatSub: { color: colors.textMuted, fontSize: 10, marginTop: 2 },
   summaryNote: {
     color: colors.textMuted, fontSize: 11, marginTop: spacing.md,
@@ -656,13 +676,13 @@ const styles = StyleSheet.create({
   // Nav
   navRow: { flexDirection: "row", gap: spacing.md, alignItems: "stretch" },
   navBack: { flex: 1, paddingVertical: spacing.lg, alignItems: "flex-start", justifyContent: "center" },
-  navBackText: { color: colors.textMuted, fontSize: 15, fontWeight: "700" },
+  navBackText: { color: colors.textMuted, fontSize: 15, fontFamily: "Inter-Bold" },
   navNext: {
     flex: 2, backgroundColor: colors.accent, paddingVertical: spacing.lg + 2,
     borderRadius: radius.lg, alignItems: "center", justifyContent: "center"
   },
   navNextDisabled: { backgroundColor: colors.dim },
-  navNextText: { color: colors.bg, fontSize: 17, fontWeight: "900", letterSpacing: 0.3 },
+  navNextText: { color: colors.bg, fontSize: 17, fontFamily: "Inter-ExtraBold", letterSpacing: 0.3 },
   skipBtn: {
     alignSelf: "center",
     marginTop: spacing.lg,
@@ -672,7 +692,7 @@ const styles = StyleSheet.create({
   skipBtnText: {
     color: colors.textMuted,
     fontSize: 13,
-    fontWeight: "600",
+    fontFamily: "Inter-SemiBold",
     textDecorationLine: "underline"
   }
 });

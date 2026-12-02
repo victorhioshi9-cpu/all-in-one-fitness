@@ -137,5 +137,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1
   },
-  badgeText: { fontSize: 13, fontWeight: "800" }
+  badgeText: { fontSize: 13, fontFamily: "Inter-ExtraBold" }
 });

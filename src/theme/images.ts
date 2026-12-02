@@ -5,6 +5,7 @@
  * (o regenera las portadas con `python3 scripts/generate-covers.py`).
  */
 import type { ImageSourcePropType } from "react-native";
+import { EXERCISE_IMAGES } from "./exerciseImages";
 
 export type CoverKey = "free_weight" | "machine" | "cable" | "calisthenic" | "cardio";
 
@@ -17,3 +18,8 @@ export const COVERS: Record<CoverKey, ImageSourcePropType> = {
 };
 
 export const HERO_HOME: ImageSourcePropType = require("../../assets/img/hero_home.jpg");
+
+/** Imagen del ejercicio si existe (assets/exercises/<id>.jpg); si no, la portada de su categoría. */
+export function exerciseImageSource(exerciseId: string, category: CoverKey): ImageSourcePropType {
+  return EXERCISE_IMAGES[exerciseId] ?? COVERS[category];
+}

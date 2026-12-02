@@ -12,6 +12,7 @@ import {
   View, Text, StyleSheet, Pressable, ScrollView, Modal, TextInput
 } from "react-native";
 import { colors, spacing, radius } from "@/theme/colors";
+import { Glyph } from "@/components/Icon";
 import { openDatabase, queryAsync, execAsync } from "@/modules/persistence/db";
 import { toLocalISO } from "@/modules/intelligence/dateUtils";
 
@@ -152,8 +153,8 @@ export const CalendarScreen: React.FC = () => {
               }}
             >
               <Text style={styles.dayNumber}>{parseInt(d.day.slice(8))}</Text>
-              {d.workoutDone && <Text style={styles.dayMark}>💪</Text>}
-              {d.compliance === "planned" && <Text style={styles.dayMark}>📅</Text>}
+              {d.workoutDone && <Glyph emoji="💪" size={12} color={colors.accent} />}
+              {d.compliance === "planned" && <Glyph emoji="📅" size={12} color={colors.accent} />}
               {d.steps > 0 && mode === "week" && (
                 <Text style={styles.daySteps}>{d.steps.toLocaleString()}</Text>
               )}
@@ -218,35 +219,35 @@ function complianceColor(c: DayCell["compliance"]): string {
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  title: { color: colors.bright, fontSize: 22, fontWeight: "800", textTransform: "capitalize" },
+  title: { color: colors.bright, fontSize: 22, fontFamily: "Inter-ExtraBold", textTransform: "capitalize" },
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.md },
   modeToggle: { flexDirection: "row", gap: 4 },
   modeBtn: { paddingVertical: 6, paddingHorizontal: spacing.md, borderRadius: radius.sm, backgroundColor: colors.bgCard },
   modeBtnActive: { backgroundColor: colors.accent },
-  modeBtnText: { color: colors.textMuted, fontWeight: "700", fontSize: 12 },
+  modeBtnText: { color: colors.textMuted, fontFamily: "Inter-Bold", fontSize: 12 },
   modeBtnTextActive: { color: "#08080c" },
   navRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: spacing.md, gap: spacing.sm },
   navBtn: { flex: 1, backgroundColor: colors.bgCard, paddingVertical: spacing.sm, borderRadius: radius.md, alignItems: "center", borderWidth: 1, borderColor: colors.dim },
-  navBtnText: { color: colors.bright, fontWeight: "800" },
+  navBtnText: { color: colors.bright, fontFamily: "Inter-ExtraBold" },
   weekHeader: { flexDirection: "row", marginBottom: spacing.xs },
-  weekDayLabel: { flex: 1, textAlign: "center", color: colors.textMuted, fontSize: 11, fontWeight: "700" },
+  weekDayLabel: { flex: 1, textAlign: "center", color: colors.textMuted, fontSize: 11, fontFamily: "Inter-Bold" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
   dayCell: { flexBasis: "13%", minHeight: 50, padding: 4, borderRadius: radius.sm, borderWidth: 1, alignItems: "center" },
   dayCellMonth: { minHeight: 48 },
-  dayNumber: { color: colors.bright, fontSize: 11, fontWeight: "700" },
+  dayNumber: { color: colors.bright, fontSize: 11, fontFamily: "Inter-Bold" },
   dayMark: { fontSize: 12, marginTop: 2 },
-  daySteps: { color: colors.concentric, fontSize: 9, fontWeight: "700", marginTop: 2 },
+  daySteps: { color: colors.concentric, fontSize: 9, fontFamily: "Inter-Bold", marginTop: 2 },
   legendRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.lg },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
   legendText: { color: colors.textMuted, fontSize: 11 },
   modal: { backgroundColor: colors.bgCard, margin: spacing.lg, borderRadius: radius.lg, padding: spacing.lg, marginTop: "30%" },
-  modalTitle: { color: colors.bright, fontSize: 18, fontWeight: "800" },
+  modalTitle: { color: colors.bright, fontSize: 18, fontFamily: "Inter-ExtraBold" },
   modalDate: { color: colors.textMuted, fontSize: 14, marginBottom: spacing.md },
   input: { backgroundColor: colors.bg, color: colors.bright, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.md },
   modalActions: { flexDirection: "row", gap: spacing.md },
   cancelBtn: { flex: 1, backgroundColor: "rgba(255,255,255,0.06)", paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
-  cancelText: { color: colors.bright, fontWeight: "700" },
+  cancelText: { color: colors.bright, fontFamily: "Inter-Bold" },
   confirmBtn: { flex: 1, backgroundColor: colors.accent, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
-  confirmText: { color: "#08080c", fontWeight: "800" }
+  confirmText: { color: "#08080c", fontFamily: "Inter-ExtraBold" }
 });

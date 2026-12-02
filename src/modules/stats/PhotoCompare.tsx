@@ -83,13 +83,13 @@ const styles = StyleSheet.create({
   col: { flex: 1, borderRadius: radius.lg, padding: 4, borderWidth: 2, borderColor: "transparent" },
   colActive: { borderColor: colors.accentDim },
   img: { width: "100%", aspectRatio: 0.72, borderRadius: radius.md, backgroundColor: colors.surface },
-  colLabel: { color: colors.bright, fontWeight: "800", marginTop: 6, textAlign: "center" },
+  colLabel: { color: colors.bright, fontFamily: "Inter-ExtraBold", marginTop: 6, textAlign: "center" },
   colSub: { color: colors.textMuted, fontSize: 11, textAlign: "center" },
-  diff: { color: colors.accent, fontWeight: "800", textAlign: "center", marginTop: spacing.sm },
+  diff: { color: colors.accent, fontFamily: "Inter-ExtraBold", textAlign: "center", marginTop: spacing.sm },
   hint: { color: colors.textDim, fontSize: 11, textAlign: "center", marginTop: 2 },
   thumb: { width: 54, height: 72, borderRadius: radius.sm, backgroundColor: colors.surface },
   thumbText: { color: colors.textDim, fontSize: 10, textAlign: "center", marginTop: 2 },
   empty: { color: colors.textMuted, textAlign: "center", fontSize: 13, lineHeight: 19 },
   link: { backgroundColor: colors.accentDim, paddingHorizontal: spacing.lg, paddingVertical: 8, borderRadius: radius.xl },
-  linkText: { color: colors.accent, fontWeight: "800", fontSize: 13 }
+  linkText: { color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 13 }
 });

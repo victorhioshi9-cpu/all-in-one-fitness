@@ -35,7 +35,8 @@ import { initAuthDeepLinks } from "@/modules/cloud/accountService";
 import { audioCoach } from "@/modules/audioCoach/audioCoach";
 import { widgetBridge } from "@/modules/widget/widgetBridge";
 import { colors } from "@/theme/colors";
-import { loadAppFonts } from "@/theme/fonts";
+import { loadAppFonts, applyDefaultFont } from "@/theme/fonts";
+import { BrandSplash } from "@/components/BrandSplash";
 
 // Pasos cuyo fallo NO debe bloquear el arranque de la UI.
 const BEST_EFFORT_STEPS = new Set([
@@ -80,7 +81,7 @@ class ScreenErrorBoundary extends React.Component<
               this.setState({ error: null, key: this.state.key + 1 });
             }}
           >
-            <Text style={styles.retryBtnText}>🔄 Reintentar</Text>
+            <Text style={styles.retryBtnText}>Reintentar</Text>
           </Pressable>
         </ScrollView>
       );
@@ -98,7 +99,9 @@ export default function App() {
   const [fontsReady, setFontsReady] = useState(false);
 
   useEffect(() => {
-    loadAppFonts().finally(() => setFontsReady(true));
+    loadAppFonts()
+      .then((ok) => { if (ok) applyDefaultFont(); })
+      .finally(() => setFontsReady(true));
   }, []);
 
   useEffect(() => {
@@ -180,7 +183,7 @@ export default function App() {
   }
 
   if (!fontsReady) {
-    return <View style={styles.root} />;
+    return <BrandSplash />;
   }
 
   // Si el usuario no ha completado el onboarding, mostramos el wizard.
@@ -234,9 +237,9 @@ async function handleDeepLink(url: string | null) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   errorBox: { flex: 1, padding: 20, backgroundColor: "#111" },
-  errorTitle: { color: "#ff5555", fontWeight: "bold", fontSize: 18, marginBottom: 10 },
+  errorTitle: { color: "#ff5555", fontFamily: "Inter-Bold", fontSize: 18, marginBottom: 10 },
   errorMsg: { color: "#fff", fontSize: 14, marginBottom: 10 },
   errorStack: { color: "#aaa", fontSize: 11, fontFamily: "monospace", marginBottom: 20, lineHeight: 14 },
   retryBtn: { backgroundColor: "#f59e0b", paddingHorizontal: 20, paddingVertical: 12, borderRadius: 8, alignSelf: "flex-start" },
-  retryBtnText: { color: "#000", fontWeight: "800", fontSize: 16 }
+  retryBtnText: { color: "#000", fontFamily: "Inter-ExtraBold", fontSize: 16 }
 });

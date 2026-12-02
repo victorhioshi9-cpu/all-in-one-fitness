@@ -12,10 +12,10 @@
  */
 import React, { useState } from "react";
 import {
-  View, Text, StyleSheet, Pressable, ScrollView, Modal
-} from "react-native";
+  View, Text, StyleSheet, Pressable, ScrollView, Modal, TextInput } from "react-native";
 import { NumberField } from "@/components/ui";
 import { colors, spacing, radius } from "@/theme/colors";
+import { Glyph } from "@/components/Icon";
 import { useNavigation } from "@react-navigation/native";
 import { suggestExperience } from "./trainingProfile";
 import {
@@ -64,6 +64,7 @@ export const ProfileScreen: React.FC = () => {
   const [draftExperience, setDraftExperience] = useState<Experience>(store.experience ?? suggestExperience(store.weightKg, store.heightCm));
   // % grasa manual (opcional): null = sin dato, se usa el de la báscula si existe.
   const [draftBodyFat, setDraftBodyFat] = useState<number | null>(store.bodyFatManualPct ?? null);
+  const [draftName, setDraftName] = useState<string>(store.displayName ?? "");
 
   const bmi = computeBmi(store.heightCm, store.weightKg);
   const idealRange = computeIdealWeightRange(store.heightCm);
@@ -83,6 +84,7 @@ export const ProfileScreen: React.FC = () => {
     setDraftGoal(store.goal);
     setDraftExperience(store.experience ?? suggestExperience(store.weightKg, store.heightCm));
     setDraftBodyFat(store.bodyFatManualPct ?? null);
+    setDraftName(store.displayName ?? "");
     setEditing(true);
   };
 
@@ -91,7 +93,8 @@ export const ProfileScreen: React.FC = () => {
     store.setOnboardingData({
       heightCm: draftHeight, weightKg: draftWeight, ageYears: draftAge,
       gender: draftGender, goal: draftGoal, activityLevel: draftActivity,
-      experience: draftExperience, bodyFatManualPct: draftBodyFat
+      experience: draftExperience, bodyFatManualPct: draftBodyFat,
+      displayName: draftName.trim() || null
     });
     setEditing(false);
   };
@@ -100,11 +103,9 @@ export const ProfileScreen: React.FC = () => {
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
       {/* Cabecera */}
       <View style={styles.headerCard}>
-        <Text style={styles.headerEmoji}>
-          {store.gender === "female" ? "👩" : store.gender === "male" ? "👨" : "🧑"}
-        </Text>
+        <Glyph emoji={store.gender === "female" ? "👩" : store.gender === "male" ? "👨" : "🧑"} size={48} color={colors.accent} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Mi perfil</Text>
+          <Text style={styles.headerTitle}>{store.displayName ?? "Mi perfil"}</Text>
           <Text style={styles.headerSub}>
             {store.heightCm ? `${store.heightCm} cm · ` : ""}
             {store.weightKg ? `${store.weightKg} kg` : "Sin datos aún"}
@@ -137,10 +138,10 @@ export const ProfileScreen: React.FC = () => {
 
       {/* Acceso directo al plan generado con estos datos */}
       <Pressable style={styles.saveBtn} onPress={() => navigation.navigate("Plan")}>
-        <Text style={styles.saveBtnText}>🎯 Ver mi plan personalizado</Text>
+        <Text style={styles.saveBtnText}>Ver mi plan personalizado</Text>
       </Pressable>
       <Pressable style={[styles.saveBtn, { marginTop: spacing.sm }]} onPress={() => navigation.navigate("Physique")}>
-        <Text style={styles.saveBtnText}>📸 Análisis físico con foto</Text>
+        <Text style={styles.saveBtnText}>Análisis físico con foto</Text>
       </Pressable>
 
       {/* Métricas calculadas */}
@@ -191,6 +192,14 @@ export const ProfileScreen: React.FC = () => {
             <Text style={styles.modalTitle}>Editar perfil</Text>
             <View style={{ width: 80 }} />
           </View>
+
+          {/* Nombre */}
+          <Text style={styles.sectionTitle}>Tu nombre</Text>
+          <TextInput
+            value={draftName} onChangeText={setDraftName} placeholder="Cómo quieres que te llamemos"
+            placeholderTextColor={colors.textDim} maxLength={24} autoCapitalize="words"
+            style={{ backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.line, borderRadius: radius.lg, color: colors.bright, paddingHorizontal: spacing.md, paddingVertical: 12, fontSize: 16 }}
+          />
 
           {/* Género */}
           <Text style={styles.sectionTitle}>Género</Text>
@@ -267,7 +276,7 @@ export const ProfileScreen: React.FC = () => {
           />
           {draftBodyFat !== null && (
             <Pressable onPress={() => setDraftBodyFat(null)} style={{ marginTop: spacing.xs }}>
-              <Text style={{ color: colors.accent, fontWeight: "700" }}>Quitar dato manual</Text>
+              <Text style={{ color: colors.accent, fontFamily: "Inter-Bold" }}>Quitar dato manual</Text>
             </Pressable>
           )}
 
@@ -300,7 +309,7 @@ export const ProfileScreen: React.FC = () => {
 // ============================================================================
 const ProfileRow: React.FC<{ label: string; value: string; emoji: string }> = ({ label, value, emoji }) => (
   <View style={styles.profileRow}>
-    <Text style={styles.profileEmoji}>{emoji}</Text>
+    <Glyph emoji={emoji} size={18} color={colors.accent} />
     <Text style={styles.profileLabel}>{label}</Text>
     <Text style={styles.profileValue}>{value}</Text>
   </View>
@@ -313,7 +322,7 @@ const StatCard: React.FC<{
   unit: string; sub?: string;
 }> = ({ emoji, label, value, unit, sub }) => (
   <View style={styles.statCard}>
-    <Text style={styles.statEmoji}>{emoji}</Text>
+    <Glyph emoji={emoji} size={24} color={colors.accent} />
     <Text style={styles.statLabel}>{label}</Text>
     <Text style={styles.statValue}>{value ?? "—"}</Text>
     {!!unit && <Text style={styles.statUnit}>{unit}</Text>}
@@ -328,7 +337,7 @@ const ChoiceCard: React.FC<{
     style={[styles.choiceCard, active && styles.choiceCardActive]}
     onPress={onPress}
   >
-    <Text style={[styles.choiceEmoji, active && styles.choiceEmojiActive]}>{emoji}</Text>
+    <View style={[styles.choiceEmoji, active && styles.choiceEmojiActive]}><Glyph emoji={emoji} size={28} color={active ? colors.accent : colors.textMuted} /></View>
     <Text style={[styles.choiceLabel, active && styles.choiceLabelActive]}>{label}</Text>
   </Pressable>
 );
@@ -401,23 +410,23 @@ const styles = StyleSheet.create({
     padding: spacing.lg, marginBottom: spacing.lg, borderWidth: 1, borderColor: colors.accent
   },
   headerEmoji: { fontSize: 48 },
-  headerTitle: { color: colors.bright, fontSize: 24, fontWeight: "900" },
+  headerTitle: { color: colors.bright, fontSize: 24, fontFamily: "Inter-ExtraBold" },
   headerSub: { color: colors.textMuted, fontSize: 13, marginTop: 4 },
   editBtn: {
     backgroundColor: colors.accent, paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm, borderRadius: radius.md
   },
-  editBtnText: { color: colors.bg, fontWeight: "800", fontSize: 13 },
+  editBtnText: { color: colors.bg, fontFamily: "Inter-ExtraBold", fontSize: 13 },
 
-  sectionTitle: { color: colors.bright, fontSize: 14, fontWeight: "800", letterSpacing: 1, marginBottom: spacing.md, marginTop: spacing.lg },
+  sectionTitle: { color: colors.bright, fontSize: 14, fontFamily: "Inter-ExtraBold", letterSpacing: 1, marginBottom: spacing.md, marginTop: spacing.lg },
 
   // Card
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, borderWidth: 1, borderColor: colors.dim },
-  cardTitle: { color: colors.bright, fontSize: 14, fontWeight: "800", letterSpacing: 1, marginBottom: spacing.md },
+  cardTitle: { color: colors.bright, fontSize: 14, fontFamily: "Inter-ExtraBold", letterSpacing: 1, marginBottom: spacing.md },
   profileRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.md },
   profileEmoji: { fontSize: 18 },
-  profileLabel: { color: colors.text, fontSize: 14, fontWeight: "700", flex: 1 },
-  profileValue: { color: colors.bright, fontSize: 14, fontWeight: "800" },
+  profileLabel: { color: colors.text, fontSize: 14, fontFamily: "Inter-Bold", flex: 1 },
+  profileValue: { color: colors.bright, fontSize: 14, fontFamily: "Inter-ExtraBold" },
   divider: { height: 1, backgroundColor: colors.dim },
 
   // Stats grid
@@ -428,20 +437,20 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.dim, minHeight: 120
   },
   statEmoji: { fontSize: 24 },
-  statLabel: { color: colors.textMuted, fontSize: 11, fontWeight: "800", marginTop: 6, textTransform: "uppercase", letterSpacing: 0.5 },
-  statValue: { color: colors.accent, fontSize: 26, fontWeight: "900", marginTop: 4 },
-  statUnit: { color: colors.text, fontSize: 11, fontWeight: "700" },
+  statLabel: { color: colors.textMuted, fontSize: 11, fontFamily: "Inter-ExtraBold", marginTop: 6, textTransform: "uppercase", letterSpacing: 0.5 },
+  statValue: { color: colors.accent, fontSize: 26, fontFamily: "Inter-ExtraBold", marginTop: 4 },
+  statUnit: { color: colors.text, fontSize: 11, fontFamily: "Inter-Bold" },
   statSub: { color: colors.textMuted, fontSize: 10, marginTop: 4, textAlign: "center" },
 
   // Ideal card
   idealCard: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, marginTop: spacing.lg, borderWidth: 1, borderColor: colors.dim },
-  idealRangeText: { color: colors.bright, fontSize: 22, fontWeight: "900", marginTop: spacing.sm },
+  idealRangeText: { color: colors.bright, fontSize: 22, fontFamily: "Inter-ExtraBold", marginTop: spacing.sm },
   idealSub: { color: colors.textMuted, fontSize: 12, marginTop: spacing.sm, lineHeight: 17 },
 
   // Modal editor
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.lg },
-  closeText: { color: colors.accent, fontWeight: "700", fontSize: 15 },
-  modalTitle: { color: colors.bright, fontSize: 20, fontWeight: "800" },
+  closeText: { color: colors.accent, fontFamily: "Inter-Bold", fontSize: 15 },
+  modalTitle: { color: colors.bright, fontSize: 20, fontFamily: "Inter-ExtraBold" },
 
   row2: { flexDirection: "row", gap: spacing.sm },
   row3: { flexDirection: "row", gap: spacing.sm },
@@ -451,9 +460,9 @@ const styles = StyleSheet.create({
     minHeight: 100, justifyContent: "center"
   },
   choiceCardActive: { borderColor: colors.accent, backgroundColor: "rgba(255,107,53,0.08)" },
-  choiceEmoji: { fontSize: 28, marginBottom: 4 },
+  choiceEmoji: { marginBottom: 4 },
   choiceEmojiActive: { transform: [{ scale: 1.08 }] },
-  choiceLabel: { color: colors.bright, fontSize: 13, fontWeight: "800" },
+  choiceLabel: { color: colors.bright, fontSize: 13, fontFamily: "Inter-ExtraBold" },
   choiceLabelActive: { color: colors.accent },
 
   // Edit stepper
@@ -462,7 +471,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: radius.lg,
     padding: spacing.md, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.dim
   },
-  editLabel: { color: colors.bright, fontSize: 15, fontWeight: "800" },
+  editLabel: { color: colors.bright, fontSize: 15, fontFamily: "Inter-ExtraBold" },
   editUnit: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   editStepper: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   editBtn2: {
@@ -470,9 +479,9 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.06)", borderRadius: radius.md,
     minWidth: 60, minHeight: 52, paddingHorizontal: spacing.md
   },
-  editBtn2Sign: { color: colors.bright, fontSize: 22, fontWeight: "900" },
-  editBtn2Step: { color: colors.textMuted, fontSize: 10, fontWeight: "700" },
-  editValue: { color: colors.bright, fontSize: 28, fontWeight: "900", minWidth: 70, textAlign: "center" },
+  editBtn2Sign: { color: colors.bright, fontSize: 22, fontFamily: "Inter-ExtraBold" },
+  editBtn2Step: { color: colors.textMuted, fontSize: 10, fontFamily: "Inter-Bold" },
+  editValue: { color: colors.bright, fontSize: 28, fontFamily: "Inter-ExtraBold", minWidth: 70, textAlign: "center" },
 
   // Chips
   chipList: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
@@ -482,8 +491,8 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.dim
   },
   chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipLabel: { color: colors.text, fontSize: 13, fontWeight: "700" },
-  chipLabelActive: { color: colors.bg, fontWeight: "900" },
+  chipLabel: { color: colors.text, fontSize: 13, fontFamily: "Inter-Bold" },
+  chipLabelActive: { color: colors.bg, fontFamily: "Inter-ExtraBold" },
 
   // Preview
   previewCard: { backgroundColor: colors.surfaceElevated, borderRadius: radius.lg, padding: spacing.lg, marginTop: spacing.lg, borderWidth: 1, borderColor: colors.accent },
@@ -492,5 +501,5 @@ const styles = StyleSheet.create({
   // Save button
   saveBtn: { backgroundColor: colors.accent, paddingVertical: spacing.lg + 2, borderRadius: radius.lg, alignItems: "center", marginTop: spacing.xl },
   saveBtnDisabled: { backgroundColor: colors.dim },
-  saveBtnText: { color: colors.bg, fontSize: 17, fontWeight: "900", letterSpacing: 0.3 }
+  saveBtnText: { color: colors.bg, fontSize: 17, fontFamily: "Inter-ExtraBold", letterSpacing: 0.3 }
 });

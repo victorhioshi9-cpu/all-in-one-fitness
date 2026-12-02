@@ -78,7 +78,7 @@ export const WeeklyCoachScreen: React.FC = () => {
   return (
     <ScrollView style={st.scroll} contentContainerStyle={{ padding: spacing.lg, paddingBottom: 80 }}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.accent} />}>
-      <Text style={st.h1}>📈 Coach semanal</Text>
+      <Text style={st.h1}>Coach semanal</Text>
 
       {/* Puntaje */}
       <View style={st.scoreCard}>
@@ -94,7 +94,7 @@ export const WeeklyCoachScreen: React.FC = () => {
       </View>
 
       {/* Coach de calorías */}
-      <Text style={st.h2}>🎯 Ajuste inteligente de calorías</Text>
+      <Text style={st.h2}>Ajuste inteligente de calorías</Text>
       <View style={[st.card, advice.status === "adjust" && { borderColor: colors.accent }]}>
         <Text style={st.cardTitle}>{advice.title}</Text>
         <Text style={st.body}>{advice.message}</Text>
@@ -114,9 +114,9 @@ export const WeeklyCoachScreen: React.FC = () => {
       </View>
 
       {/* Logros / mejoras / patrones */}
-      {report.wins.length > 0 && <Block title="✅ Lo que hiciste bien" items={report.wins} />}
-      {report.improve.length > 0 && <Block title="🔧 A mejorar" items={report.improve} />}
-      <Block title="🔎 Patrones en tus datos" items={report.insights} />
+      {report.wins.length > 0 && <Block title="Lo que hiciste bien" items={report.wins} />}
+      {report.improve.length > 0 && <Block title="A mejorar" items={report.improve} />}
+      <Block title="Patrones en tus datos" items={report.insights} />
 
       {/* Resumen numérico */}
       <Text style={st.h2}>Resumen de 7 días</Text>
@@ -146,29 +146,29 @@ const Stat: React.FC<{ label: string; v: string }> = ({ label, v }) => (
 const st = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, backgroundColor: colors.bg, alignItems: "center", justifyContent: "center", padding: spacing.lg, gap: spacing.sm },
-  h1: { color: colors.bright, fontSize: 24, fontWeight: "800", marginBottom: spacing.md },
-  h2: { color: colors.bright, fontSize: 17, fontWeight: "800", marginTop: spacing.lg, marginBottom: spacing.sm },
+  h1: { color: colors.bright, fontSize: 24, fontFamily: "Inter-ExtraBold", marginBottom: spacing.md },
+  h2: { color: colors.bright, fontSize: 17, fontFamily: "Inter-ExtraBold", marginTop: spacing.lg, marginBottom: spacing.sm },
   muted: { color: colors.textMuted, fontSize: 13 },
   scoreCard: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.dim, alignItems: "center" },
-  score: { fontSize: 64, fontWeight: "900" },
-  scoreLabel: { color: colors.bright, fontSize: 16, fontWeight: "700", marginBottom: spacing.md },
+  score: { fontSize: 64, fontFamily: "Inter-ExtraBold" },
+  scoreLabel: { color: colors.bright, fontSize: 16, fontFamily: "Inter-Bold", marginBottom: spacing.md },
   partRow: { flexDirection: "row", alignItems: "center", gap: 8, width: "100%", marginTop: 6 },
   partLabel: { color: colors.textMuted, fontSize: 12, width: 92 },
   barBg: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.bg, overflow: "hidden" },
   barFill: { height: 8, borderRadius: 4 },
   partPct: { color: colors.bright, fontSize: 12, width: 28, textAlign: "right" },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.md, marginTop: spacing.md, borderWidth: 1, borderColor: colors.dim },
-  cardTitle: { color: colors.bright, fontSize: 15, fontWeight: "800", marginBottom: 4 },
+  cardTitle: { color: colors.bright, fontSize: 15, fontFamily: "Inter-ExtraBold", marginBottom: 4 },
   body: { color: colors.bright, fontSize: 13, lineHeight: 19, marginTop: 3 },
   reason: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: 4 },
   btn: { backgroundColor: colors.accent, borderRadius: radius.md, paddingVertical: spacing.md, alignItems: "center", marginTop: spacing.md },
-  btnText: { color: colors.bg, fontWeight: "800", fontSize: 14 },
+  btnText: { color: colors.bg, fontFamily: "Inter-ExtraBold", fontSize: 14 },
   btn2: { borderWidth: 1, borderColor: colors.dim, borderRadius: radius.md, paddingVertical: spacing.sm, alignItems: "center", marginTop: spacing.sm },
-  btn2Text: { color: colors.bright, fontWeight: "700", fontSize: 12 },
-  ok: { color: colors.ok, fontWeight: "700", marginTop: spacing.sm },
+  btn2Text: { color: colors.bright, fontFamily: "Inter-Bold", fontSize: 12 },
+  ok: { color: colors.ok, fontFamily: "Inter-Bold", marginTop: spacing.sm },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   stat: { width: "31%", backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.md, alignItems: "center", borderWidth: 1, borderColor: colors.dim },
-  statV: { color: colors.bright, fontSize: 17, fontWeight: "800" },
+  statV: { color: colors.bright, fontSize: 17, fontFamily: "Inter-ExtraBold" },
   statL: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
   foot: { color: colors.dim, fontSize: 11, textAlign: "center", marginTop: spacing.lg, lineHeight: 16 }
 });

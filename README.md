@@ -43,7 +43,7 @@ Aplicación Android (APK) integral de gimnasio, biomecánica, nutrición, salud 
 
 ```
 all-in-one-fitness/
-├── app.config.ts             # Expo config + permisos + plugins Fase 3
+├── app.config.js             # Expo config + permisos + plugins Fase 3 (CommonJS)
 ├── eas.json                  # profiles: development / preview (APK) / production
 ├── .env.example              # Variables EXPO_PUBLIC_SUPABASE_URL / ANON_KEY
 ├── package.json

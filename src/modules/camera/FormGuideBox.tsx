@@ -29,7 +29,7 @@ export const FormGuideBox: React.FC<Props> = ({ state, message, exerciseName, hi
       {state === "bad" && <Text style={styles.title}>✗ {message ?? "Corrige la postura"}</Text>}
       {state === "unknown" && (
         <>
-          <Text style={styles.title}>📋 Cómo hacer {exerciseName}</Text>
+          <Text style={styles.title}>Cómo hacer {exerciseName}</Text>
           <Text style={styles.text}>{hint}</Text>
         </>
       )}
@@ -40,6 +40,6 @@ export const FormGuideBox: React.FC<Props> = ({ state, message, exerciseName, hi
 const shadow = { textShadowColor: "rgba(0,0,0,0.85)", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } };
 const styles = StyleSheet.create({
   box: { position: "absolute", top: 100, left: 12, right: 12, padding: 10, borderRadius: 12, borderWidth: 2 },
-  title: { color: "#fff", fontSize: 15, fontWeight: "800", ...shadow },
+  title: { color: "#fff", fontSize: 15, fontFamily: "Inter-ExtraBold", ...shadow },
   text: { color: "#fff", fontSize: 12, lineHeight: 17, marginTop: 4, ...shadow }
 });
