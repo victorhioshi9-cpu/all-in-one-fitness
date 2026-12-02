@@ -150,7 +150,7 @@ export const RemindersScreen: React.FC = () => {
               value={!!r.is_active}
               onValueChange={() => toggleReminder(r)}
               trackColor={{ false: colors.dim, true: colors.accent }}
-              thumbColor={r.is_active ? "#08080c" : colors.bright}
+              thumbColor={r.is_active ? "#0a0607" : colors.bright}
             />
           </View>
         ))}
@@ -162,15 +162,15 @@ export const RemindersScreen: React.FC = () => {
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  title: { color: colors.bright, fontSize: 28, fontFamily: "Inter-ExtraBold" },
+  title: { color: colors.bright, fontSize: 28, fontWeight: "800" },
   subtitle: { color: colors.textMuted, fontSize: 13, marginBottom: spacing.lg },
-  sectionTitle: { color: colors.bright, fontSize: 13, fontFamily: "Inter-ExtraBold", letterSpacing: 1, marginTop: spacing.lg, marginBottom: spacing.sm },
+  sectionTitle: { color: colors.bright, fontSize: 13, fontWeight: "800", letterSpacing: 1, marginTop: spacing.lg, marginBottom: spacing.sm },
   quickRow: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" },
   quickBtn: { backgroundColor: colors.bgCard, paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim },
-  quickText: { color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 13 },
+  quickText: { color: colors.accent, fontWeight: "800", fontSize: 13 },
   empty: { color: colors.textMuted, fontStyle: "italic" },
   reminderCard: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: colors.bgCard, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.dim },
   reminderInfo: { flex: 1 },
-  reminderTitle: { color: colors.bright, fontSize: 15, fontFamily: "Inter-Bold" },
+  reminderTitle: { color: colors.bright, fontSize: 15, fontWeight: "700" },
   reminderMeta: { color: colors.textMuted, fontSize: 12, marginTop: 2 }
 });

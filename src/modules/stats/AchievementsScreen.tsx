@@ -59,7 +59,7 @@ export const AchievementsScreen: React.FC = () => {
             return (
               <View key={k} style={{ alignItems: "center", gap: 4 }}>
                 <View style={[styles.dot, on && styles.dotOn]}>
-                  {on && <Icon name="checkmark" size={14} color="#08080c" />}
+                  {on && <Icon name="checkmark" size={14} color="#0a0607" />}
                 </View>
                 <Text style={styles.dayText}>{dayLetter(k)}</Text>
               </View>
@@ -123,15 +123,15 @@ const styles = StyleSheet.create({
   week: { flexDirection: "row", justifyContent: "space-between", marginTop: spacing.lg, paddingHorizontal: spacing.sm },
   dot: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.dim, alignItems: "center", justifyContent: "center" },
   dotOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  dayText: { color: colors.textMuted, fontSize: 11, fontFamily: "Inter-Bold" },
+  dayText: { color: colors.textMuted, fontSize: 11, fontWeight: "700" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.sm },
   subTitle: { ...type.overline, color: colors.textMuted, marginTop: spacing.lg, marginBottom: spacing.sm },
   ach: { flexDirection: "row", gap: spacing.md, backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.sm, borderWidth: 1, borderColor: colors.line },
   achIcon: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
   achTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  achTitle: { color: colors.bright, fontSize: 15, fontFamily: "Inter-ExtraBold" },
+  achTitle: { color: colors.bright, fontSize: 15, fontWeight: "800" },
   achDesc: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   track: { height: 6, backgroundColor: colors.dim, borderRadius: 4, overflow: "hidden" },
-  achProg: { color: colors.textDim, fontSize: 11, marginTop: 4, fontFamily: "Inter-SemiBold" },
+  achProg: { color: colors.textDim, fontSize: 11, marginTop: 4, fontWeight: "600" },
   empty: { color: colors.textMuted, textAlign: "center", marginTop: spacing.xl }
 });

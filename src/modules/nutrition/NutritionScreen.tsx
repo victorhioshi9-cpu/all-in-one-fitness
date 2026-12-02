@@ -21,7 +21,6 @@ import {
   Modal, TextInput, FlatList, ImageBackground
 } from "react-native";
 import { colors, spacing, radius, glow } from "@/theme/colors";
-import { Glyph } from "@/components/Icon";
 import { ProgressRing, GradientFill } from "@/components/ui";
 import { HERO_HOME } from "@/theme/images";
 import {
@@ -305,14 +304,14 @@ export const NutritionScreen: React.FC = () => {
         style={styles.headerHero}
         imageStyle={{ borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl }}
       >
-        <GradientFill colors={["#08080c99", "#08080cd9"]} start={[0, 0]} end={[0, 1]} />
+        <GradientFill colors={["#0a060799", "#0a0607d9"]} start={[0, 0]} end={[0, 1]} />
         <View style={styles.headerHeroTop}>
           <View>
             <Text style={styles.headerGreeting}>Nutrición</Text>
             <Text style={styles.headerDate}>{new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" })}</Text>
           </View>
           <Pressable style={styles.headerScanBtn} onPress={() => setShowSearch(true)}>
-            <Glyph emoji="📷" size={20} color={colors.accent} />
+            <Text style={styles.headerScanEmoji}>📷</Text>
           </Pressable>
         </View>
 
@@ -486,15 +485,15 @@ export const NutritionScreen: React.FC = () => {
         <Text style={styles.muted}>Objetivo: {targetWater} ml</Text>
         <View style={styles.waterButtons}>
           <Pressable style={styles.waterBtn} onPress={() => addWater(250).then(refresh)}>
-            <Glyph emoji="🥛" size={18} color={colors.accent} />
+            <Text style={styles.waterBtnEmoji}>🥛</Text>
             <Text style={styles.waterBtnText}>+250</Text>
           </Pressable>
           <Pressable style={styles.waterBtn} onPress={() => addWater(500).then(refresh)}>
-            <Glyph emoji="💧" size={18} color={colors.accent} />
+            <Text style={styles.waterBtnEmoji}>💧</Text>
             <Text style={styles.waterBtnText}>+500</Text>
           </Pressable>
           <Pressable style={[styles.waterBtn, styles.waterBtnL]} onPress={() => addWater(1000).then(refresh)}>
-            <Glyph emoji="🍶" size={18} color={colors.accent} />
+            <Text style={styles.waterBtnEmoji}>🍶</Text>
             <Text style={styles.waterBtnText}>+1L</Text>
           </Pressable>
         </View>
@@ -679,7 +678,7 @@ const ObjectiveStat: React.FC<{
   const remaining = Math.max(0, Math.round(target - value));
   return (
     <View style={styles.objectiveStat}>
-      <Glyph emoji={emoji} size={22} color={colors.accent} />
+      <Text style={styles.objectiveStatEmoji}>{emoji}</Text>
       <Text style={styles.objectiveStatLabel}>{label}</Text>
       <Text style={[styles.objectiveStatValue, { color }]}>
         {value}<Text style={styles.objectiveStatDivider}> / {target} {unit}</Text>
@@ -736,7 +735,7 @@ const styles = StyleSheet.create({
   headerGreeting: {
     color: colors.bright,
     fontSize: 28,
-    fontFamily: "Inter-ExtraBold",
+    fontWeight: "900",
     letterSpacing: -0.5
   },
   headerDate: {
@@ -769,7 +768,7 @@ const styles = StyleSheet.create({
   calorieValue: {
     color: colors.bright,
     fontSize: 36,
-    fontFamily: "Inter-ExtraBold"
+    fontWeight: "900"
   },
   calorieLabel: {
     color: colors.textMuted,
@@ -779,13 +778,13 @@ const styles = StyleSheet.create({
   calorieTarget: {
     color: colors.bright,
     fontSize: 12,
-    fontFamily: "Inter-Bold",
+    fontWeight: "700",
     marginTop: 4
   },
   calorieRemaining: {
     color: colors.ok,
     fontSize: 11,
-    fontFamily: "Inter-Bold",
+    fontWeight: "700",
     marginTop: 4
   },
 
@@ -800,7 +799,7 @@ const styles = StyleSheet.create({
     borderColor: colors.dim
   },
   macrosHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.md },
-  cardTitle: { color: colors.bright, fontSize: 14, fontFamily: "Inter-ExtraBold", letterSpacing: 0.5, marginBottom: spacing.md },
+  cardTitle: { color: colors.bright, fontSize: 14, fontWeight: "800", letterSpacing: 0.5, marginBottom: spacing.md },
   macrosPill: {
     backgroundColor: colors.accent + "22",
     paddingHorizontal: 10,
@@ -809,12 +808,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.accent
   },
-  macrosPillText: { color: colors.accent, fontSize: 12, fontFamily: "Inter-ExtraBold" },
-  macrosKcal: { color: colors.accent, fontSize: 18, fontFamily: "Inter-ExtraBold" },
+  macrosPillText: { color: colors.accent, fontSize: 12, fontWeight: "900" },
+  macrosKcal: { color: colors.accent, fontSize: 18, fontWeight: "900" },
   macroRow: { marginBottom: spacing.sm },
   macroHeader: { flexDirection: "row", justifyContent: "space-between", marginBottom: 4 },
-  macroLabel: { color: colors.text, fontSize: 13, fontFamily: "Inter-SemiBold" },
-  macroValue: { color: colors.bright, fontSize: 12, fontFamily: "Inter-Bold" },
+  macroLabel: { color: colors.text, fontSize: 13, fontWeight: "600" },
+  macroValue: { color: colors.bright, fontSize: 12, fontWeight: "700" },
   macroBar: { height: 8, backgroundColor: colors.dim, borderRadius: 4, overflow: "hidden" },
   macroBarFill: { height: "100%", borderRadius: 4 },
 
@@ -826,10 +825,10 @@ const styles = StyleSheet.create({
   objectiveGrid: { flexDirection: "row", gap: spacing.sm },
   objectiveStat: { flex: 1, alignItems: "center", backgroundColor: colors.surfaceElevated, borderRadius: radius.md, padding: spacing.md },
   objectiveStatEmoji: { fontSize: 22 },
-  objectiveStatLabel: { color: colors.textMuted, fontSize: 11, fontFamily: "Inter-ExtraBold", marginTop: 4, textTransform: "uppercase", letterSpacing: 0.5 },
-  objectiveStatValue: { fontSize: 22, fontFamily: "Inter-ExtraBold", marginTop: 4 },
-  objectiveStatDivider: { color: colors.textMuted, fontSize: 12, fontFamily: "Inter-Bold" },
-  objectiveStatRemain: { color: colors.text, fontSize: 11, fontFamily: "Inter-Bold", marginTop: 4 },
+  objectiveStatLabel: { color: colors.textMuted, fontSize: 11, fontWeight: "800", marginTop: 4, textTransform: "uppercase", letterSpacing: 0.5 },
+  objectiveStatValue: { fontSize: 22, fontWeight: "900", marginTop: 4 },
+  objectiveStatDivider: { color: colors.textMuted, fontSize: 12, fontWeight: "700" },
+  objectiveStatRemain: { color: colors.text, fontSize: 11, fontWeight: "700", marginTop: 4 },
   objectiveHint: { color: colors.textMuted, fontSize: 11, marginTop: spacing.md, textAlign: "center", lineHeight: 16 },
 
   // Chips
@@ -841,13 +840,13 @@ const styles = StyleSheet.create({
   },
   catChipSmall: { paddingVertical: 6 },
   catChipEmoji: { fontSize: 14 },
-  catChipLabel: { color: colors.text, fontSize: 13, fontFamily: "Inter-Bold" },
-  catChipLabelActive: { color: colors.bg, fontFamily: "Inter-ExtraBold" },
+  catChipLabel: { color: colors.text, fontSize: 13, fontWeight: "700" },
+  catChipLabelActive: { color: colors.bg, fontWeight: "900" },
 
   // Lista de alimentos
   foodListHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: spacing.lg, marginBottom: spacing.sm },
-  sectionTitle: { color: colors.bright, fontSize: 14, fontFamily: "Inter-ExtraBold", letterSpacing: 1 },
-  foodListCount: { color: colors.textMuted, fontSize: 11, fontFamily: "Inter-Bold" },
+  sectionTitle: { color: colors.bright, fontSize: 14, fontWeight: "800", letterSpacing: 1 },
+  foodListCount: { color: colors.textMuted, fontSize: 11, fontWeight: "700" },
   foodEmpty: { alignItems: "center", padding: spacing.xl, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.dim },
   foodEmptyText: { color: colors.textMuted, fontSize: 13, textAlign: "center" },
   foodRow: {
@@ -859,23 +858,23 @@ const styles = StyleSheet.create({
   foodRowPressed: { backgroundColor: colors.surfaceElevated },
   foodRowEmoji: { fontSize: 28 },
   foodRowNameRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
-  foodRowName: { color: colors.bright, fontSize: 15, fontFamily: "Inter-Bold" },
+  foodRowName: { color: colors.bright, fontSize: 15, fontWeight: "700" },
   cookingBadge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 },
-  cookingBadgeText: { fontSize: 10, fontFamily: "Inter-ExtraBold" },
+  cookingBadgeText: { fontSize: 10, fontWeight: "800" },
   foodRowMeta: { color: colors.textMuted, fontSize: 11, marginTop: 3 },
-  foodRowCaret: { color: colors.accent, fontSize: 22, fontFamily: "Inter-ExtraBold" },
+  foodRowCaret: { color: colors.accent, fontSize: 22, fontWeight: "900" },
 
   // Acciones rápidas
   addActionBtn: {
     backgroundColor: colors.accent, paddingVertical: spacing.md + 2,
     borderRadius: radius.lg, alignItems: "center", marginVertical: spacing.lg
   },
-  addActionText: { color: colors.bg, fontFamily: "Inter-ExtraBold", fontSize: 15 },
+  addActionText: { color: colors.bg, fontWeight: "900", fontSize: 15 },
 
   // Agua
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.lg, borderWidth: 1, borderColor: colors.dim },
   waterHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.sm },
-  waterValue: { color: colors.concentric, fontSize: 22, fontFamily: "Inter-ExtraBold" },
+  waterValue: { color: colors.concentric, fontSize: 22, fontWeight: "900" },
   waterBar: { height: 12, backgroundColor: colors.dim, borderRadius: 6, overflow: "hidden", marginVertical: spacing.sm },
   waterBarFill: { height: "100%", backgroundColor: colors.concentric, borderRadius: 6 },
   muted: { color: colors.textMuted, fontSize: 12 },
@@ -886,7 +885,7 @@ const styles = StyleSheet.create({
   },
   waterBtnL: { backgroundColor: "rgba(6,182,212,0.20)" },
   waterBtnEmoji: { fontSize: 18 },
-  waterBtnText: { color: colors.concentric, fontFamily: "Inter-ExtraBold", fontSize: 14 },
+  waterBtnText: { color: colors.concentric, fontWeight: "900", fontSize: 14 },
 
   // Suplementos
   suppRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 },
@@ -902,16 +901,16 @@ const styles = StyleSheet.create({
   // Modales
   modalContainer: { flex: 1, backgroundColor: colors.bg, padding: spacing.lg, paddingTop: spacing.xxl },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: spacing.md },
-  modalTitle: { color: colors.bright, fontSize: 20, fontFamily: "Inter-ExtraBold" },
-  closeText: { color: colors.accent, fontFamily: "Inter-Bold", fontSize: 15 },
-  scannerBtnText: { color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 14 },
+  modalTitle: { color: colors.bright, fontSize: 20, fontWeight: "800" },
+  closeText: { color: colors.accent, fontWeight: "700", fontSize: 15 },
+  scannerBtnText: { color: colors.accent, fontWeight: "800", fontSize: 14 },
   input: {
     backgroundColor: colors.surface, color: colors.bright, fontSize: 16,
     paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderRadius: radius.md,
     borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.md
   },
   moreFoodsBtn: { borderWidth: 1, borderColor: colors.accent, borderRadius: radius.md, paddingVertical: spacing.sm, alignItems: "center", marginBottom: spacing.sm },
-  moreFoodsText: { color: colors.accent, fontFamily: "Inter-Bold", fontSize: 12 },
+  moreFoodsText: { color: colors.accent, fontWeight: "700", fontSize: 12 },
   noResults: { color: colors.textMuted, textAlign: "center", marginTop: spacing.xl, fontSize: 14 },
   hintText: { color: colors.textMuted, textAlign: "center", marginTop: spacing.lg, fontSize: 13 },
   foodItem: {
@@ -921,7 +920,7 @@ const styles = StyleSheet.create({
   },
   foodItemPressed: { backgroundColor: colors.surfaceElevated },
   foodItemEmoji: { fontSize: 24 },
-  foodItemName: { color: colors.bright, fontSize: 15, fontFamily: "Inter-Bold" },
+  foodItemName: { color: colors.bright, fontSize: 15, fontWeight: "700" },
   foodItemMeta: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
 
   // Gramos modal
@@ -938,12 +937,12 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md, borderRadius: radius.md, minWidth: 70, alignItems: "center",
     minHeight: 56
   },
-  stepBtnText: { color: colors.bright, fontFamily: "Inter-ExtraBold", fontSize: 14 },
-  gramsValue: { color: colors.bright, fontSize: 26, fontFamily: "Inter-ExtraBold" },
-  calcPreview: { color: colors.ok, fontSize: 14, fontFamily: "Inter-Bold", textAlign: "center", marginTop: spacing.sm },
+  stepBtnText: { color: colors.bright, fontWeight: "800", fontSize: 14 },
+  gramsValue: { color: colors.bright, fontSize: 26, fontWeight: "800" },
+  calcPreview: { color: colors.ok, fontSize: 14, fontWeight: "700", textAlign: "center", marginTop: spacing.sm },
   modalActions: { flexDirection: "row", gap: spacing.md, marginTop: spacing.lg },
   cancelBtn: { flex: 1, backgroundColor: "rgba(255,255,255,0.06)", paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
-  cancelText: { color: colors.bright, fontFamily: "Inter-Bold" },
+  cancelText: { color: colors.bright, fontWeight: "700" },
   confirmBtn: { flex: 1, backgroundColor: colors.accent, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
-  confirmText: { color: colors.bg, fontFamily: "Inter-ExtraBold" }
+  confirmText: { color: colors.bg, fontWeight: "800" }
 });

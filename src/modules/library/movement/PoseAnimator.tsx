@@ -136,7 +136,7 @@ export const PoseAnimator: React.FC<{
 
             {/* Resplandor de los músculos trabajados */}
             {paths.filter(({ s }) => hl.has(s.part)).map(({ s, path }, i) => (
-              <Path key={`g${i}`} path={path} style="stroke" strokeWidth={WIDTH[s.part] + 9} strokeCap="round" color="rgba(255,107,53,0.22)" />
+              <Path key={`g${i}`} path={path} style="stroke" strokeWidth={WIDTH[s.part] + 9} strokeCap="round" color="rgba(242,178,48,0.22)" />
             ))}
 
             {/* Cuerpo */}
@@ -176,7 +176,7 @@ export const PoseAnimator: React.FC<{
             <Icon name={playing ? "pause" : "play"} size={16} color={colors.bright} />
           </Pressable>
           <Pressable onPress={() => setSlow((s) => !s)} style={[styles.ctrlBtn, slow && styles.ctrlOn]} hitSlop={8}>
-            <Text style={[styles.ctrlText, slow && { color: "#08080c" }]}>0.5×</Text>
+            <Text style={[styles.ctrlText, slow && { color: "#0a0607" }]}>0.5×</Text>
           </Pressable>
         </View>
       )}
@@ -188,8 +188,8 @@ export const PoseAnimator: React.FC<{
 const styles = StyleSheet.create({
   controls: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.sm },
   phase: { backgroundColor: colors.accentDim, paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.xl, minWidth: 90, alignItems: "center" },
-  phaseText: { color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 13 },
+  phaseText: { color: colors.accent, fontWeight: "800", fontSize: 13 },
   ctrlBtn: { backgroundColor: colors.surface, borderRadius: radius.xl, paddingHorizontal: spacing.md, paddingVertical: 6, borderWidth: 1, borderColor: colors.line },
   ctrlOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  ctrlText: { color: colors.bright, fontFamily: "Inter-ExtraBold", fontSize: 12 }
+  ctrlText: { color: colors.bright, fontWeight: "800", fontSize: 12 }
 });

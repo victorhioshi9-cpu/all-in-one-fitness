@@ -243,7 +243,7 @@ export const MuscleHeatMap: React.FC = () => {
           <View style={styles.heatCells}>
             {row.days.map((vol, i) => {
               const intensity = vol / maxVol;
-              const color = vol === 0 ? colors.dim : `rgba(255, 107, 53, ${0.3 + intensity * 0.7})`;
+              const color = vol === 0 ? colors.dim : `rgba(242, 178, 48, ${0.3 + intensity * 0.7})`;
               return (
                 <View key={i} style={[styles.heatCell, { backgroundColor: color }]}>
                   {vol > 0 && <Text style={styles.heatCellText}>{Math.round(vol)}</Text>}
@@ -265,34 +265,34 @@ export const MuscleHeatMap: React.FC = () => {
 const styles = StyleSheet.create({
   tagsRow: { flexDirection: "row", gap: spacing.xs, marginVertical: spacing.sm },
   tagBtn: { flex: 1, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, alignItems: "center", gap: 2 },
-  tagEmoji: { fontSize: 14, fontFamily: "Inter-ExtraBold" },
-  tagLabel: { fontSize: 10, fontFamily: "Inter-Bold" },
+  tagEmoji: { fontSize: 14, fontWeight: "900" },
+  tagLabel: { fontSize: 10, fontWeight: "700" },
   emptyCard: { padding: spacing.lg, backgroundColor: colors.bgCard, borderRadius: radius.md },
   emptyText: { color: colors.textMuted, textAlign: "center" },
   summaryCard: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.dim, maxHeight: 600 },
-  title: { color: colors.bright, fontSize: 22, fontFamily: "Inter-ExtraBold", marginBottom: spacing.md },
+  title: { color: colors.bright, fontSize: 22, fontWeight: "800", marginBottom: spacing.md },
   statRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm },
   statBox: { flex: 1, backgroundColor: "rgba(255,255,255,0.04)", borderRadius: radius.md, paddingVertical: spacing.sm, alignItems: "center" },
-  statLabel: { color: colors.textMuted, fontSize: 10, fontFamily: "Inter-Bold", letterSpacing: 0.5 },
-  statValue: { fontSize: 18, fontFamily: "Inter-ExtraBold", marginTop: 4 },
-  sectionTitle: { color: colors.bright, fontSize: 13, fontFamily: "Inter-ExtraBold", letterSpacing: 1, marginTop: spacing.md, marginBottom: spacing.sm },
+  statLabel: { color: colors.textMuted, fontSize: 10, fontWeight: "700", letterSpacing: 0.5 },
+  statValue: { fontSize: 18, fontWeight: "800", marginTop: 4 },
+  sectionTitle: { color: colors.bright, fontSize: 13, fontWeight: "800", letterSpacing: 1, marginTop: spacing.md, marginBottom: spacing.sm },
   muscleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 4 },
-  muscleName: { color: colors.text, fontSize: 12, width: 100, fontFamily: "Inter-SemiBold" },
+  muscleName: { color: colors.text, fontSize: 12, width: 100, fontWeight: "600" },
   muscleBar: { flex: 1, height: 8, backgroundColor: colors.dim, borderRadius: 4, overflow: "hidden" },
   muscleBarFill: { height: "100%", backgroundColor: colors.accent },
-  musclePct: { color: colors.bright, fontSize: 12, fontFamily: "Inter-Bold", width: 36, textAlign: "right" },
+  musclePct: { color: colors.bright, fontSize: 12, fontWeight: "700", width: 36, textAlign: "right" },
   topSetRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: 6 },
-  topSetRank: { color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 14, width: 30 },
-  topSetLoad: { color: colors.bright, fontSize: 14, fontFamily: "Inter-Bold", flex: 1 },
-  topSet1rm: { color: colors.ok, fontSize: 13, fontFamily: "Inter-ExtraBold" },
+  topSetRank: { color: colors.accent, fontWeight: "900", fontSize: 14, width: 30 },
+  topSetLoad: { color: colors.bright, fontSize: 14, fontWeight: "700", flex: 1 },
+  topSet1rm: { color: colors.ok, fontSize: 13, fontWeight: "800" },
   closeBtn: { backgroundColor: colors.accent, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center", marginTop: spacing.lg },
-  closeBtnText: { color: "#08080c", fontFamily: "Inter-ExtraBold" },
+  closeBtnText: { color: "#0a0607", fontWeight: "800" },
   heatCard: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.dim },
   heatRow: { flexDirection: "row", alignItems: "center", paddingVertical: 4 },
-  heatMuscle: { color: colors.text, fontSize: 12, width: 80, fontFamily: "Inter-SemiBold" },
+  heatMuscle: { color: colors.text, fontSize: 12, width: 80, fontWeight: "600" },
   heatCells: { flex: 1, flexDirection: "row", gap: 4 },
   heatCell: { flex: 1, height: 28, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
-  heatCellText: { color: "#fff", fontSize: 9, fontFamily: "Inter-ExtraBold" },
+  heatCellText: { color: "#fff", fontSize: 9, fontWeight: "800" },
   dayLabels: { flexDirection: "row", gap: 4, marginTop: spacing.xs, paddingLeft: 80 },
-  dayLabel: { flex: 1, textAlign: "center", color: colors.textMuted, fontSize: 10, fontFamily: "Inter-Bold" }
+  dayLabel: { flex: 1, textAlign: "center", color: colors.textMuted, fontSize: 10, fontWeight: "700" }
 });

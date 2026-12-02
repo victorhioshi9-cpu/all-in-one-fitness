@@ -2,12 +2,11 @@
  * ExerciseLibraryScreen.tsx - Biblioteca de ejercicios con cuerpo interactivo.
  * Toca un músculo -> se filtran los ejercicios que lo trabajan.
  */
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { View, Text, FlatList, TextInput, Pressable, StyleSheet, ScrollView } from "react-native";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, radius, spacing, type, categoryColors } from "@/theme/colors";
-import { COVERS, HERO_HOME } from "@/theme/images";
+import { colors, radius, spacing, type } from "@/theme/colors";
 import { EXERCISE_PRESETS, type ExercisePreset } from "@/modules/biomechanics/exercisePresets";
 import { BodyMap, BodyViewToggle } from "@/modules/muscles/BodyMap";
 import type { BodyView } from "@/modules/muscles/bodyPaths";
@@ -16,7 +15,7 @@ import {
   type MuscleId
 } from "@/modules/muscles/muscles";
 import { Icon, type IconName } from "@/components/Icon";
-import { CoverTile, FadeIn, ExerciseThumb, EmptyState } from "@/components/ui";
+import { Chip } from "@/components/ui";
 
 export const CATEGORY_ICON: Record<ExercisePreset["category"], IconName> = {
   free_weight: "barbell-outline",
@@ -39,7 +38,6 @@ const CATEGORIES: Category[] = ["all", "free_weight", "machine", "cable", "calis
 
 export const ExerciseLibraryScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const route = useRoute<any>();
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<BodyView>("front");
   const [muscle, setMuscle] = useState<MuscleId | null>(null);
@@ -74,14 +72,8 @@ export const ExerciseLibraryScreen: React.FC = () => {
     return rows;
   }, [query, muscle, category]);
 
-  // Llegar desde "Explora por tipo" (Inicio) con la categoría ya elegida
-  useEffect(() => {
-    const c = route.params?.category as Category | undefined;
-    if (c && CATEGORIES.includes(c)) setCategory(c);
-  }, [route.params?.category, route.params?.nonce]);
-
   const header = (
-    <FadeIn>
+    <View>
       <Text style={styles.title}>Ejercicios</Text>
       <Text style={styles.subtitle}>Toca un músculo para ver qué ejercicios lo trabajan</Text>
 
@@ -110,7 +102,7 @@ export const ExerciseLibraryScreen: React.FC = () => {
           {muscle ? (
             <Pressable onPress={() => setMuscle(null)} style={styles.selectedPill}>
               <Text style={styles.selectedText}>{MUSCLE_LABEL[muscle]}</Text>
-              <Icon name="close" size={14} color="#08080c" />
+              <Icon name="close" size={14} color="#0a0607" />
             </Pressable>
           ) : (
             <Text style={styles.hint}>Sin filtro · mostrando todos</Text>
@@ -120,21 +112,18 @@ export const ExerciseLibraryScreen: React.FC = () => {
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {CATEGORIES.map((c) => (
-          <CoverTile
+          <Chip
             key={c}
-            source={c === "all" ? HERO_HOME : COVERS[c]}
             label={c === "all" ? "Todos" : CATEGORY_LABEL[c]}
-            color={c === "all" ? colors.accent : categoryColors[c].main}
+            icon={c === "all" ? "apps-outline" : CATEGORY_ICON[c]}
             active={category === c}
-            width={118}
-            height={78}
             onPress={() => setCategory(c)}
           />
         ))}
       </ScrollView>
 
       <Text style={styles.count}>{data.length} ejercicios</Text>
-    </FadeIn>
+    </View>
   );
 
   return (
@@ -144,15 +133,7 @@ export const ExerciseLibraryScreen: React.FC = () => {
       data={data}
       keyExtractor={(r) => r.ex.id}
       ListHeaderComponent={header}
-      ListEmptyComponent={
-        <EmptyState
-          icon="search-outline"
-          title="Sin resultados"
-          subtitle="Prueba con otro nombre, otro músculo o quita el filtro de categoría."
-          actionLabel="Quitar filtros"
-          onAction={() => { setQuery(""); setMuscle(null); setCategory("all"); }}
-        />
-      }
+      ListEmptyComponent={<Text style={styles.empty}>No hay ejercicios con ese filtro.</Text>}
       renderItem={({ item }) => {
         const { ex, m, isSecondary } = item;
         const level = exerciseLevel(ex.id);
@@ -161,7 +142,9 @@ export const ExerciseLibraryScreen: React.FC = () => {
             onPress={() => navigation.navigate("ExerciseDetail", { exerciseId: ex.id })}
             style={({ pressed }) => [styles.row, pressed && { opacity: 0.85 }]}
           >
-            <ExerciseThumb exerciseId={ex.id} category={ex.category} size={52} />
+            <View style={styles.rowIcon}>
+              <Icon name={CATEGORY_ICON[ex.category]} size={22} color={colors.accent} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowName} numberOfLines={1}>{ex.name}</Text>
               <Text style={styles.rowMuscles} numberOfLines={1}>
@@ -171,10 +154,7 @@ export const ExerciseLibraryScreen: React.FC = () => {
                 {isSecondary ? "  (secundario)" : ""}
               </Text>
             </View>
-            <View style={[styles.levelPill, { backgroundColor: LEVEL_COLOR[level] + "22", borderColor: LEVEL_COLOR[level] + "55" }]}>
-              <View style={[styles.levelDot, { backgroundColor: LEVEL_COLOR[level] }]} />
-              <Text style={[styles.levelText, { color: LEVEL_COLOR[level] }]}>{level.slice(0, 3).toUpperCase()}</Text>
-            </View>
+            <View style={[styles.levelDot, { backgroundColor: LEVEL_COLOR[level] }]} />
             <Icon name="chevron-forward" size={18} color={colors.textDim} />
           </Pressable>
         );
@@ -203,10 +183,10 @@ const styles = StyleSheet.create({
     flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.accent,
     paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.xl
   },
-  selectedText: { color: "#08080c", fontFamily: "Inter-ExtraBold", fontSize: 13 },
+  selectedText: { color: "#0a0607", fontWeight: "800", fontSize: 13 },
   hint: { color: colors.textDim, fontSize: 12 },
-  chips: { gap: spacing.sm, paddingVertical: spacing.lg, paddingRight: spacing.lg },
-  count: { color: colors.textMuted, fontFamily: "Inter-Bold", fontSize: 12, marginBottom: spacing.sm, letterSpacing: 0.5 },
+  chips: { gap: spacing.sm, paddingVertical: spacing.lg },
+  count: { color: colors.textMuted, fontWeight: "700", fontSize: 12, marginBottom: spacing.sm, letterSpacing: 0.5 },
   empty: { color: colors.textMuted, textAlign: "center", marginTop: spacing.xl },
   row: {
     flexDirection: "row", alignItems: "center", gap: spacing.md,
@@ -217,9 +197,7 @@ const styles = StyleSheet.create({
     width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.accentDim,
     alignItems: "center", justifyContent: "center"
   },
-  rowName: { color: colors.bright, fontSize: 15, fontFamily: "Inter-Bold" },
+  rowName: { color: colors.bright, fontSize: 15, fontWeight: "700" },
   rowMuscles: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-  levelDot: { width: 6, height: 6, borderRadius: 3 },
-  levelPill: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 7, paddingVertical: 3, borderRadius: radius.xl, borderWidth: 1 },
-  levelText: { fontSize: 9, fontFamily: "Inter-ExtraBold", letterSpacing: 0.6 }
+  levelDot: { width: 8, height: 8, borderRadius: 4 }
 });

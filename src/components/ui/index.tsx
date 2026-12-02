@@ -4,12 +4,11 @@
  */
 import React from "react";
 import {
-  View, Text, Pressable, StyleSheet, Animated, Easing, ImageBackground, TextInput, Modal,
+  View, Text, Pressable, StyleSheet, Animated, ImageBackground, TextInput,
   type ViewStyle, type StyleProp, type ImageSourcePropType
 } from "react-native";
 import { Canvas, Group, Path, Rect, Skia, LinearGradient, vec } from "@shopify/react-native-skia";
-import { colors, radius, spacing, type, shadow, overlay, glow, categoryColors } from "@/theme/colors";
-import { exerciseImageSource, type CoverKey } from "@/theme/images";
+import { colors, radius, spacing, type, shadow, overlay, glow } from "@/theme/colors";
 import { Icon, type IconName } from "@/components/Icon";
 
 // ---------------------------------------------------------------------------
@@ -62,8 +61,8 @@ export const Chip: React.FC<{
       active && { backgroundColor: color, borderColor: color }
     ]}
   >
-    {icon && <Icon name={icon} size={14} color={active ? "#08080c" : colors.textMuted} />}
-    <Text style={[styles.chipText, active && { color: "#08080c" }]}>{label}</Text>
+    {icon && <Icon name={icon} size={14} color={active ? "#0a0607" : colors.textMuted} />}
+    <Text style={[styles.chipText, active && { color: "#0a0607" }]}>{label}</Text>
   </Pressable>
 );
 
@@ -72,10 +71,13 @@ export const PrimaryButton: React.FC<{
   label: string;
   icon?: IconName;
   onPress: () => void;
-  variant?: "solid" | "ghost";
+  variant?: "solid" | "ghost" | "dark" | "outlineDark";
   style?: StyleProp<ViewStyle>;
 }> = ({ label, icon, onPress, variant = "solid", style }) => {
   const solid = variant === "solid";
+  const dark = variant === "dark";
+  const outlineDark = variant === "outlineDark";
+  const textColor = solid ? "#0a0607" : dark ? colors.bright : outlineDark ? "#0a0607" : colors.accent;
   return (
     <Pressable
       onPress={onPress}
@@ -83,14 +85,18 @@ export const PrimaryButton: React.FC<{
         styles.btn,
         solid
           ? [{ overflow: "hidden" as const }, glow(colors.accent)]
-          : { borderWidth: 1, borderColor: colors.accent },
+          : dark
+            ? { backgroundColor: "#0a0607" }
+            : outlineDark
+              ? { borderWidth: 2, borderColor: "#0a0607" }
+              : { borderWidth: 1, borderColor: colors.accent },
         pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
         style
       ]}
     >
       {solid && <GradientFill colors={colors.gradientPrimary} start={[0, 0]} end={[1, 1]} />}
-      {icon && <Icon name={icon} size={18} color={solid ? "#08080c" : colors.accent} />}
-      <Text style={[styles.btnText, { color: solid ? "#08080c" : colors.accent }]}>{label}</Text>
+      {icon && <Icon name={icon} size={18} color={textColor} />}
+      <Text style={[styles.btnText, { color: textColor }]}>{label}</Text>
     </Pressable>
   );
 };
@@ -215,7 +221,7 @@ export const CoverTile: React.FC<{
       <GradientFill colors={overlay.bottom} start={[0, 0]} end={[0, 1]} />
       <View style={{ padding: spacing.sm + 2 }}>
         <Text style={{ color: colors.bright, fontFamily: "Inter-ExtraBold", fontSize: 14 }} numberOfLines={1}>{label}</Text>
-        {sublabel ? <Text style={{ color: colors.textMuted, fontSize: 11, fontFamily: "Inter-SemiBold" }} numberOfLines={1}>{sublabel}</Text> : null}
+        {sublabel ? <Text style={{ color: colors.textMuted, fontSize: 11, fontWeight: "600" }} numberOfLines={1}>{sublabel}</Text> : null}
       </View>
     </ImageBackground>
   </Pressable>
@@ -274,23 +280,6 @@ export const NumberField: React.FC<{
   );
 };
 
-/** Miniatura de un ejercicio: su imagen si existe, si no la portada de su categoría. */
-export const ExerciseThumb: React.FC<{
-  exerciseId: string;
-  category: CoverKey;
-  size?: number;
-  style?: StyleProp<ViewStyle>;
-}> = ({ exerciseId, category, size = 52, style }) => (
-  <ImageBackground
-    source={exerciseImageSource(exerciseId, category)}
-    resizeMode="cover"
-    style={[{ width: size, height: size, borderRadius: radius.md, overflow: "hidden" }, style]}
-    imageStyle={{ borderRadius: radius.md }}
-  >
-    <View style={{ flex: 1, backgroundColor: categoryColors[category].main + "33" }} />
-  </ImageBackground>
-);
-
 /** Aparece con fade + subida suave. `delay` en ms para escalonar bloques. */
 export const FadeIn: React.FC<{
   delay?: number;
@@ -322,25 +311,11 @@ export const ProgressRing: React.FC<{
   gradient?: [string, string];
   label?: string;              // texto grande al centro
   sublabel?: string;           // texto pequeño al centro
-  /** Anima el llenado al aparecer y al cambiar (por defecto sí). */
-  animated?: boolean;
-}> = ({ progress, size = 96, stroke = 10, gradient = colors.gradientPrimary, label, sublabel, animated = true }) => {
+}> = ({ progress, size = 96, stroke = 10, gradient = colors.gradientPrimary, label, sublabel }) => {
   const c = size / 2;
   const r = c - stroke / 2;
   const circle = React.useMemo(() => Skia.Path.Make().addCircle(c, c, r), [c, r]);
-  const target = Math.max(0.001, Math.min(1, Number.isFinite(progress) ? progress : 0));
-  const anim = React.useRef(new Animated.Value(animated ? 0.001 : target)).current;
-  const [p, setP] = React.useState(animated ? 0.001 : target);
-
-  React.useEffect(() => {
-    const id = anim.addListener(({ value }) => setP(value));
-    return () => anim.removeListener(id);
-  }, [anim]);
-  React.useEffect(() => {
-    if (!animated) { anim.setValue(target); return; }
-    Animated.timing(anim, { toValue: target, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
-  }, [target, animated, anim]);
-
+  const p = Math.max(0.001, Math.min(1, Number.isFinite(progress) ? progress : 0));
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
       <Canvas style={{ width: size, height: size, position: "absolute" }}>
@@ -356,110 +331,6 @@ export const ProgressRing: React.FC<{
     </View>
   );
 };
-
-// ---------------------------------------------------------------------------
-// v0.10 · Componentes de "acabado premium"
-// ---------------------------------------------------------------------------
-
-/** Número que sube contando hasta su valor (volumen, calorías, récords...). */
-export const AnimatedNumber: React.FC<{
-  value: number;
-  /** Cómo mostrar el número en cada fotograma (por defecto: entero con separador de miles). */
-  format?: (n: number) => string;
-  duration?: number;
-  style?: StyleProp<import("react-native").TextStyle>;
-}> = ({ value, format, duration = 900, style }) => {
-  const fmt = format ?? ((n: number) => Math.round(n).toLocaleString("es-PE"));
-  const anim = React.useRef(new Animated.Value(0)).current;
-  const [shown, setShown] = React.useState(0);
-  React.useEffect(() => {
-    const id = anim.addListener(({ value: v }) => setShown(v));
-    return () => anim.removeListener(id);
-  }, [anim]);
-  React.useEffect(() => {
-    Animated.timing(anim, {
-      toValue: Number.isFinite(value) ? value : 0,
-      duration, easing: Easing.out(Easing.cubic), useNativeDriver: false
-    }).start();
-  }, [value, duration, anim]);
-  return <Text style={style}>{fmt(shown)}</Text>;
-};
-
-/** Bloque gris que "respira" mientras carga el contenido real. */
-export const Skeleton: React.FC<{
-  width?: number | `${number}%`;
-  height?: number;
-  radius?: number;
-  style?: StyleProp<ViewStyle>;
-}> = ({ width = "100%", height = 16, radius: r = 8, style }) => {
-  const v = React.useRef(new Animated.Value(0.35)).current;
-  React.useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(v, { toValue: 0.75, duration: 700, useNativeDriver: true }),
-        Animated.timing(v, { toValue: 0.35, duration: 700, useNativeDriver: true })
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [v]);
-  return <Animated.View style={[{ width, height, borderRadius: r, backgroundColor: colors.line, opacity: v }, style]} />;
-};
-
-/** Estado vacío con icono, mensaje y (opcional) botón de acción. */
-export const EmptyState: React.FC<{
-  icon: IconName;
-  title: string;
-  subtitle?: string;
-  actionLabel?: string;
-  onAction?: () => void;
-  color?: string;
-  style?: StyleProp<ViewStyle>;
-}> = ({ icon, title, subtitle, actionLabel, onAction, color = colors.accent, style }) => (
-  <View style={[{ alignItems: "center", paddingVertical: spacing.xl, paddingHorizontal: spacing.lg }, style]}>
-    <View
-      style={{
-        width: 76, height: 76, borderRadius: 38, alignItems: "center", justifyContent: "center",
-        backgroundColor: color + "1f", borderWidth: 1, borderColor: color + "44", marginBottom: spacing.lg
-      }}
-    >
-      <Icon name={icon} size={34} color={color} />
-    </View>
-    <Text style={{ color: colors.bright, fontFamily: "Inter-Bold", fontSize: 17, textAlign: "center" }}>{title}</Text>
-    {subtitle ? (
-      <Text style={{ color: colors.textMuted, fontSize: 13, lineHeight: 19, textAlign: "center", marginTop: 6, maxWidth: 300 }}>
-        {subtitle}
-      </Text>
-    ) : null}
-    {actionLabel && onAction ? (
-      <View style={{ marginTop: spacing.lg, alignSelf: "stretch", paddingHorizontal: spacing.xl }}>
-        <PrimaryButton label={actionLabel} onPress={onAction} />
-      </View>
-    ) : null}
-  </View>
-);
-
-/** Hoja inferior (en vez de una pantalla completa) para ayudas, opciones y formularios cortos. */
-export const BottomSheet: React.FC<{
-  visible: boolean;
-  onClose: () => void;
-  title?: string;
-  children: React.ReactNode;
-}> = ({ visible, onClose, title, children }) => (
-  <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-    <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)" }} onPress={onClose} />
-    <View
-      style={{
-        backgroundColor: colors.bgCard, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-        borderTopWidth: 1, borderColor: colors.line, padding: spacing.lg, paddingBottom: spacing.xl + 8
-      }}
-    >
-      <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.dim, marginBottom: spacing.md }} />
-      {title ? <Text style={{ color: colors.bright, fontFamily: "Inter-ExtraBold", fontSize: 20, marginBottom: spacing.md }}>{title}</Text> : null}
-      {children}
-    </View>
-  </Modal>
-);
 
 const styles = StyleSheet.create({
   card: {
@@ -486,7 +357,7 @@ const styles = StyleSheet.create({
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
     paddingVertical: 14, paddingHorizontal: spacing.xl, borderRadius: radius.lg
   },
-  btnText: { fontFamily: "Inter-ExtraBold", fontSize: 15 },
+  btnText: { fontFamily: "sans-serif-condensed", fontWeight: "700", fontSize: 17, letterSpacing: 0.8, textTransform: "uppercase" },
   ringLabel: { color: colors.bright, fontSize: 18, fontFamily: "Inter-ExtraBold" },
   ringSub: { color: colors.textMuted, fontSize: 10, fontFamily: "Inter-Bold", marginTop: 1 }
 });

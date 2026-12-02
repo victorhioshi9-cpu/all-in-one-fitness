@@ -1,6 +1,6 @@
 {
   "name": "all-in-one-fitness",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "private": true,
   "description": "All-in-One Fitness & AI Biomechanical Coach - Android APK (React Native + Expo Dev Build)",
   "main": "index.ts",

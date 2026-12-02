@@ -145,8 +145,8 @@ const styles = StyleSheet.create({
     borderColor: colors.dim
   },
   stat: { alignItems: "center", minWidth: 60 },
-  statLabel: { color: colors.textMuted, fontSize: 9, fontFamily: "Inter-Bold", letterSpacing: 1 },
-  statValue: { fontSize: 14, fontFamily: "Inter-ExtraBold", marginTop: 2 }
+  statLabel: { color: colors.textMuted, fontSize: 9, fontWeight: "700", letterSpacing: 1 },
+  statValue: { fontSize: 14, fontWeight: "800", marginTop: 2 }
 });
 
 // ----------------------------------------------------------------------------
@@ -200,7 +200,7 @@ export const SetReplay: React.FC<SetReplayProps> = ({
 
 const replayStyles = StyleSheet.create({
   replayContainer: { flex: 1, backgroundColor: colors.bg, padding: spacing.lg, alignItems: "center" },
-  replayTitle: { color: colors.bright, fontSize: 22, fontFamily: "Inter-ExtraBold", marginBottom: spacing.md },
+  replayTitle: { color: colors.bright, fontSize: 22, fontWeight: "800", marginBottom: spacing.md },
   videoPlaceholder: {
     flex: 1,
     backgroundColor: colors.bgCard,
@@ -208,7 +208,7 @@ const replayStyles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.md
   },
-  videoPath: { color: colors.bright, fontSize: 14, fontFamily: "Inter-Bold" },
+  videoPath: { color: colors.bright, fontSize: 14, fontWeight: "700" },
   videoMeta: { color: colors.textMuted, fontSize: 12, marginTop: 4 },
   markersList: {
     width: "100%",
@@ -224,8 +224,8 @@ const replayStyles = StyleSheet.create({
     borderRadius: radius.sm,
     gap: spacing.md
   },
-  markerRep: { color: colors.bright, fontFamily: "Inter-Bold", fontSize: 14, flex: 0.5 },
-  markerStatus: { fontFamily: "Inter-Bold", fontSize: 12, flex: 1 },
+  markerRep: { color: colors.bright, fontWeight: "700", fontSize: 14, flex: 0.5 },
+  markerStatus: { fontWeight: "700", fontSize: 12, flex: 1 },
   markerFaults: { color: colors.error, fontSize: 11, flex: 1.5 },
   closeBtn: {
     backgroundColor: colors.accent,
@@ -234,7 +234,7 @@ const replayStyles = StyleSheet.create({
     borderRadius: radius.md,
     marginTop: spacing.lg
   },
-  closeBtnText: { color: "#08080c", fontFamily: "Inter-ExtraBold", fontSize: 16 }
+  closeBtnText: { color: "#0a0607", fontWeight: "800", fontSize: 16 }
 });
 
 // Re-exportar los estilos del replay

@@ -83,17 +83,17 @@ function catColor(c: Recommendation["category"]): string {
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  title: { color: colors.bright, fontSize: 28, fontFamily: "Inter-ExtraBold" },
+  title: { color: colors.bright, fontSize: 28, fontWeight: "800" },
   subtitle: { color: colors.textMuted, fontSize: 13, marginBottom: spacing.lg },
   loading: { color: colors.textMuted, textAlign: "center", marginTop: spacing.xl },
   emptyCard: { backgroundColor: "rgba(34, 197, 94, 0.12)", borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.ok },
-  emptyText: { color: colors.ok, textAlign: "center", fontSize: 16, fontFamily: "Inter-Bold" },
+  emptyText: { color: colors.ok, textAlign: "center", fontSize: 16, fontWeight: "700" },
   recCard: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.lg, marginBottom: spacing.md, borderWidth: 1, borderColor: colors.dim, borderLeftWidth: 4 },
   recHeader: { flexDirection: "row", justifyContent: "space-between", marginBottom: 6 },
-  recCategory: { fontSize: 10, fontFamily: "Inter-ExtraBold", letterSpacing: 1 },
-  recSev: { fontSize: 10, fontFamily: "Inter-ExtraBold", letterSpacing: 1 },
-  recTitle: { color: colors.bright, fontSize: 16, fontFamily: "Inter-ExtraBold", marginBottom: 4 },
+  recCategory: { fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+  recSev: { fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+  recTitle: { color: colors.bright, fontSize: 16, fontWeight: "800", marginBottom: 4 },
   recBody: { color: colors.text, fontSize: 13, lineHeight: 19 },
-  actionBtn: { marginTop: spacing.sm, alignSelf: "flex-start", backgroundColor: "rgba(255,107,53,0.15)", paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.sm },
-  actionText: { color: colors.accent, fontFamily: "Inter-ExtraBold", fontSize: 13 }
+  actionBtn: { marginTop: spacing.sm, alignSelf: "flex-start", backgroundColor: "rgba(242,178,48,0.15)", paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.sm },
+  actionText: { color: colors.accent, fontWeight: "800", fontSize: 13 }
 });

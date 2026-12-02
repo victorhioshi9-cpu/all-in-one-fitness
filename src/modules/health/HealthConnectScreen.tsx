@@ -17,7 +17,6 @@ import {
 } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
 import { colors, spacing, radius } from "@/theme/colors";
-import { Glyph } from "@/components/Icon";
 import {
   checkAvailability,
   requestAllPermissions,
@@ -271,7 +270,7 @@ export const HealthConnectScreen: React.FC = () => {
                 // usuario conceda manualmente. NO es un error.
                 setPermissionInfo(
                   "Se abrieron los ajustes de Health Connect. " +
-                  "Busca 'All-in-One Fitness' en la lista de apps, " +
+                  "Busca 'TITAN WARRIOR' en la lista de apps, " +
                   "concede los permisos, vuelve a esta pantalla y pulsa 'Recomprobar ahora'."
                 );
               } else if (r === "denied") {
@@ -302,7 +301,7 @@ export const HealthConnectScreen: React.FC = () => {
             {missingPerms.map((m) => `• ${m.label}`).join("\n")}
           </Text>
           <Text style={styles.hint}>
-            Abre Health Connect → Permisos de apps → All-in-One Fitness y activa todos.
+            Abre Health Connect → Permisos de apps → TITAN WARRIOR y activa todos.
           </Text>
           <Pressable style={styles.btnPrimary} onPress={openHealthConnectApp}>
             <Text style={styles.btnPrimaryText}>Abrir permisos de Health Connect</Text>
@@ -312,14 +311,14 @@ export const HealthConnectScreen: React.FC = () => {
 
       {/* --- Dashboard de métricas del smartwatch + báscula --- */}
       {todayMetrics && (
-        <Section title="Datos de hoy (Mi Fitness + Báscula S400)">
+        <Section title="📊 Datos de hoy (Mi Fitness + Báscula S400)">
           <Text style={styles.liveLine}>
             🟢 En vivo · actualizado {lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : "—"} · se refresca cada {LIVE_REFRESH_MS / 1000} s
           </Text>
           <View style={styles.metricsGrid}>
             {/* Pasos */}
             <View style={styles.metricCard}>
-              <Glyph emoji="👟" size={24} color={colors.accent} />
+              <Text style={styles.metricEmoji}>👟</Text>
               <Text style={styles.metricValue}>
                 {todayMetrics.steps ? Math.round(todayMetrics.steps.value).toLocaleString() : "—"}
               </Text>
@@ -328,7 +327,7 @@ export const HealthConnectScreen: React.FC = () => {
 
             {/* FC actual */}
             <View style={styles.metricCard}>
-              <Glyph emoji="❤️" size={24} color={colors.accent} />
+              <Text style={styles.metricEmoji}>❤️</Text>
               <Text style={styles.metricValue}>
                 {todayMetrics.hr ? `${todayMetrics.hr.latestBpm}` : "—"}
               </Text>
@@ -339,7 +338,7 @@ export const HealthConnectScreen: React.FC = () => {
 
             {/* FC reposo */}
             <View style={styles.metricCard}>
-              <Glyph emoji="🫀" size={24} color={colors.accent} />
+              <Text style={styles.metricEmoji}>🫀</Text>
               <Text style={styles.metricValue}>
                 {todayMetrics.hr?.restingBpm != null ? `${todayMetrics.hr.restingBpm}` : "—"}
               </Text>
@@ -350,7 +349,7 @@ export const HealthConnectScreen: React.FC = () => {
 
             {/* Calorías activas */}
             <View style={styles.metricCard}>
-              <Glyph emoji="🔥" size={24} color={colors.accent} />
+              <Text style={styles.metricEmoji}>🔥</Text>
               <Text style={styles.metricValue}>
                 {todayMetrics.cal ? `${Math.round(todayMetrics.cal.activeKcal).toLocaleString()}` : "—"}
               </Text>
@@ -359,7 +358,7 @@ export const HealthConnectScreen: React.FC = () => {
 
             {/* Calorías basales */}
             <View style={styles.metricCard}>
-              <Glyph emoji="💤" size={24} color={colors.accent} />
+              <Text style={styles.metricEmoji}>💤</Text>
               <Text style={styles.metricValue}>
                 {todayMetrics.cal && todayMetrics.cal.basalSource !== "none" ? `${Math.round(todayMetrics.cal.basalKcal).toLocaleString()}` : "—"}
               </Text>
@@ -370,7 +369,7 @@ export const HealthConnectScreen: React.FC = () => {
 
             {/* Calorías totales */}
             <View style={styles.metricCard}>
-              <Glyph emoji="⚡" size={24} color={colors.accent} />
+              <Text style={styles.metricEmoji}>⚡</Text>
               <Text style={styles.metricValue}>
                 {todayMetrics.cal ? `${Math.round(todayMetrics.cal.totalKcal).toLocaleString()}` : "—"}
               </Text>
@@ -379,7 +378,7 @@ export const HealthConnectScreen: React.FC = () => {
 
             {/* Sueño */}
             <View style={styles.metricCard}>
-              <Glyph emoji="😴" size={24} color={colors.accent} />
+              <Text style={styles.metricEmoji}>😴</Text>
               <Text style={styles.metricValue}>
                 {todayMetrics.sleep && typeof todayMetrics.sleep.asleepMs === "number" && !isNaN(todayMetrics.sleep.asleepMs) ? `${(todayMetrics.sleep.asleepMs / 3600000).toFixed(1)}h` : "—"}
               </Text>
@@ -388,7 +387,7 @@ export const HealthConnectScreen: React.FC = () => {
 
             {/* Estrés */}
             <View style={styles.metricCard}>
-              <Glyph emoji="😰" size={24} color={colors.accent} />
+              <Text style={styles.metricEmoji}>😰</Text>
               <Text style={styles.metricValue}>
                 {todayMetrics.stress ? `${todayMetrics.stress.stressIndex}` : "—"}
               </Text>
@@ -397,7 +396,7 @@ export const HealthConnectScreen: React.FC = () => {
 
             {/* Peso (báscula S400) */}
             <View style={[styles.metricCard, { borderColor: colors.accent }]}>
-              <Glyph emoji="⚖️" size={24} color={colors.accent} />
+              <Text style={styles.metricEmoji}>⚖️</Text>
               <Text style={[styles.metricValue, { color: colors.accent }]}>
                 {todayMetrics.body?.weightKg ? `${todayMetrics.body.weightKg.toFixed(1)}` : "—"}
               </Text>
@@ -408,7 +407,7 @@ export const HealthConnectScreen: React.FC = () => {
 
             {/* % Grasa: báscula (HC) o, si no hay, el valor manual del perfil */}
             <View style={[styles.metricCard, { borderColor: colors.accent }]}>
-              <Glyph emoji="📏" size={24} color={colors.accent} />
+              <Text style={styles.metricEmoji}>📏</Text>
               <Text style={[styles.metricValue, { color: colors.accent }]}>
                 {todayMetrics.body?.bodyFatPct != null
                   ? `${Number(todayMetrics.body.bodyFatPct).toFixed(1)}`
@@ -436,7 +435,7 @@ export const HealthConnectScreen: React.FC = () => {
           {/* Resumen inteligente */}
           {(todayMetrics.steps || todayMetrics.body?.weightKg || todayMetrics.cal) && (
             <View style={styles.summaryBox}>
-              <Text style={styles.summaryTitle}>Análisis inteligente</Text>
+              <Text style={styles.summaryTitle}>🧠 Análisis inteligente</Text>
               {(() => {
                 const weight = todayMetrics.body?.weightKg ?? 0;
                 const bf = todayMetrics.body?.bodyFatPct ?? manualFat ?? null;
@@ -488,14 +487,14 @@ export const HealthConnectScreen: React.FC = () => {
               setRefreshing(false);
             }}
           >
-            <Text style={styles.btnPrimaryText}>Actualizar ahora</Text>
+            <Text style={styles.btnPrimaryText}>🔄 Actualizar ahora</Text>
           </Pressable>
         </Section>
       )}
 
       {/* Mensaje cuando no hay datos */}
       {(!todayMetrics || (todayMetrics && !todayMetrics.steps && !todayMetrics.body?.weightKg)) && (permState === "granted" || permState === "partial") && (
-        <Section title="Sin datos del reloj todavía">
+        <Section title="📊 Sin datos del reloj todavía">
           <Text style={styles.hint}>
             ⏳ No se recibieron datos de Mi Fitness. Pasos para solucionar:
           </Text>
@@ -523,7 +522,7 @@ export const HealthConnectScreen: React.FC = () => {
               setRefreshing(false);
             }}
           >
-            <Text style={styles.btnSecondaryText}>Actualizar datos del reloj</Text>
+            <Text style={styles.btnSecondaryText}>🔄 Actualizar datos del reloj</Text>
           </Pressable>
         </Section>
       )}
@@ -607,7 +606,7 @@ const Badge: React.FC<{ color: string; text: string }> = ({ color, text }) => (
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   container: { padding: spacing.lg, paddingBottom: spacing.xxl },
-  title: { color: colors.bright, fontSize: 28, fontFamily: "Inter-ExtraBold" },
+  title: { color: colors.bright, fontSize: 28, fontWeight: "800" },
   subtitle: { color: colors.textMuted, fontSize: 14, marginBottom: spacing.xl },
   section: {
     backgroundColor: colors.bgCard,
@@ -620,7 +619,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     color: colors.bright,
     fontSize: 16,
-    fontFamily: "Inter-Bold",
+    fontWeight: "700",
     marginBottom: spacing.md,
     letterSpacing: 0.5
   },
@@ -631,7 +630,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm
   },
   label: { color: colors.textMuted, fontSize: 14 },
-  value: { color: colors.bright, fontSize: 16, fontFamily: "Inter-Bold" },
+  value: { color: colors.bright, fontSize: 16, fontWeight: "700" },
   valueMuted: { color: colors.textMuted, fontSize: 13 },
   badge: {
     paddingHorizontal: spacing.sm + 4,
@@ -639,7 +638,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     borderWidth: 1
   },
-  badgeText: { fontSize: 12, fontFamily: "Inter-ExtraBold" },
+  badgeText: { fontSize: 12, fontWeight: "800" },
   btnPrimary: {
     backgroundColor: colors.accent,
     paddingVertical: spacing.md,
@@ -649,7 +648,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     justifyContent: "center"
   },
-  btnPrimaryText: { color: "#08080c", fontFamily: "Inter-ExtraBold", fontSize: 15 },
+  btnPrimaryText: { color: "#0a0607", fontWeight: "800", fontSize: 15 },
   btnSecondary: {
     backgroundColor: "rgba(255,255,255,0.06)",
     paddingVertical: spacing.md,
@@ -659,7 +658,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.dim
   },
-  btnSecondaryText: { color: colors.bright, fontFamily: "Inter-Bold", fontSize: 14 },
+  btnSecondaryText: { color: colors.bright, fontWeight: "700", fontSize: 14 },
   btnDisabled: { opacity: 0.5 },
   hint: { color: colors.textMuted, fontSize: 13, marginBottom: spacing.sm, lineHeight: 19 },
 
@@ -680,7 +679,7 @@ const styles = StyleSheet.create({
     borderColor: colors.dim
   },
   metricEmoji: { fontSize: 24, marginBottom: 4 },
-  metricValue: { color: colors.bright, fontSize: 22, fontFamily: "Inter-ExtraBold" },
+  metricValue: { color: colors.bright, fontSize: 22, fontWeight: "900" },
   metricLabel: { color: colors.textMuted, fontSize: 11, marginTop: 2, textAlign: "center" },
 
   // === Análisis inteligente ===
@@ -692,7 +691,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(245,158,11,0.3)",
     marginBottom: spacing.sm
   },
-  summaryTitle: { color: colors.accent, fontSize: 14, fontFamily: "Inter-ExtraBold", marginBottom: spacing.sm },
+  summaryTitle: { color: colors.accent, fontSize: 14, fontWeight: "800", marginBottom: spacing.sm },
   summaryTip: { color: colors.bright, fontSize: 12, lineHeight: 18, marginBottom: 4 },
 
   liveLine: { color: colors.ok, fontSize: 11, marginBottom: spacing.sm },

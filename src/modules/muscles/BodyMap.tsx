@@ -159,6 +159,6 @@ const styles = StyleSheet.create({
   },
   toggleBtn: { paddingHorizontal: spacing.lg, paddingVertical: 6, borderRadius: radius.xl },
   toggleBtnActive: { backgroundColor: colors.accent },
-  toggleText: { color: colors.textMuted, fontFamily: "Inter-Bold", fontSize: 13 },
-  toggleTextActive: { color: "#08080c" }
+  toggleText: { color: colors.textMuted, fontWeight: "700", fontSize: 13 },
+  toggleTextActive: { color: "#0a0607" }
 });

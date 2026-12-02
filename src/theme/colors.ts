@@ -1,7 +1,7 @@
 /**
  * colors.ts - Paleta oscura de alto contraste para uso en gimnasio.
- * - Fondo casi negro puro (#08080c) con acento naranja vivo (#ff6b35) para
- *   máximo contraste incluso con sudor en pantalla y poca luz.
+ * - TITAN WARRIOR: fondo negro cálido (#0a0607) con acento dorado (#f2b230) y rojo carmesí (#c8141f)
+ *   para máximo contraste incluso con sudor en pantalla y poca luz.
  * - Verde/amarillo/rojo para estados biomecánicos.
  *
  * Rediseño v0.4:
@@ -13,21 +13,23 @@
  *   - textDim para texto secundario dentro de tarjetas elevadas.
  */
 export const colors = {
-  bg: "#08080c",
-  bgElevated: "#101018",
-  bgCard: "#13131f",
+  bg: "#0a0607",
+  bgElevated: "#120a0b",
+  bgCard: "#171012",
   bright: "#ffffff",
-  text: "#e6e8f0",
-  textMuted: "#8a8fa3",
-  textDim: "#6b7280",
-  dim: "#1d1f2e",
+  text: "#efe6e6",
+  textMuted: "#a39394",
+  textDim: "#7d6e6f",
+  dim: "#2a1c1e",
 
   // Superficies adicionales para el rediseño
-  surface: "#16161f",
-  surfaceElevated: "#1d1d2b",
+  surface: "#1b1214",
+  surfaceElevated: "#241719",
 
-  accent: "#ff6b35",
-  accentDim: "rgba(255,107,53,0.18)",
+  accent: "#f2b230",
+  ember: "#c8141f",          // rojo carmesí (llamas del icono)
+  emberDim: "rgba(200,20,31,0.20)",
+  accentDim: "rgba(242,178,48,0.18)",
 
   ok: "#22c55e",            // verde (fase IDLE / rep OK)
   eccentric: "#3b82f6",     // azul (bajada)
@@ -37,8 +39,8 @@ export const colors = {
   error: "#ef4444",
 
   // --- Pares de gradientes (se simulan con Views apilados rgba) ---
-  gradientPrimary: ["#ff6b35", "#ff9558"] as [string, string],
-  gradientSecondary: ["#0f172a", "#1e293b"] as [string, string],
+  gradientPrimary: ["#e8a01a", "#ffd56b"] as [string, string],
+  gradientSecondary: ["#1a0d0f", "#2a1416"] as [string, string],
   gradientSuccess: ["#22c55e", "#16a34a"] as [string, string],
 
   // --- Colores por categoría de alimento ---
@@ -53,21 +55,21 @@ export const colors = {
   catCombo: "#ec4899",     // ⭐ Combos
 
   // --- Cuerpo / músculos (BodyMap) ---
-  muscleIdle: "#2e2e42",
-  muscleSecondary: "rgba(255,107,53,0.42)",
-  silhouette: "#1b1b2a",
-  line: "rgba(255,255,255,0.07)"   // bordes sutiles de tarjetas
+  muscleIdle: "#3a2c2e",
+  muscleSecondary: "rgba(242,178,48,0.42)",
+  silhouette: "#1d1315",
+  line: "rgba(255,200,170,0.10)"   // bordes sutiles de tarjetas
 } as const;
 
 /** Escala tipográfica (Rediseño v0.5). */
 export const type = {
-  display: { fontFamily: "Inter-ExtraBold", fontSize: 34, letterSpacing: -0.5 },
-  title: { fontFamily: "Inter-ExtraBold", fontSize: 24, letterSpacing: -0.3 },
-  heading: { fontFamily: "Inter-Bold", fontSize: 17 },
+  display: { fontFamily: "sans-serif-condensed", fontWeight: "700" as const, fontSize: 40, letterSpacing: 0.4, textTransform: "uppercase" as const },
+  title: { fontFamily: "sans-serif-condensed", fontWeight: "700" as const, fontSize: 28, letterSpacing: 0.4, textTransform: "uppercase" as const },
+  heading: { fontFamily: "sans-serif-condensed", fontWeight: "700" as const, fontSize: 19, letterSpacing: 0.5, textTransform: "uppercase" as const },
   body: { fontFamily: "Inter-Medium", fontSize: 14 },
   caption: { fontFamily: "Inter-SemiBold", fontSize: 12 },
   overline: { fontFamily: "Inter-ExtraBold", fontSize: 11, letterSpacing: 1.2 },
-  metric: { fontFamily: "Inter-ExtraBold", fontSize: 28, letterSpacing: -0.5 }
+  metric: { fontFamily: "sans-serif-condensed", fontWeight: "700" as const, fontSize: 32, letterSpacing: 0 }
 };
 
 /** Sombra suave para tarjetas elevadas. */
@@ -119,13 +121,13 @@ export const categoryColors = {
 
 /** Degradados para capas oscuras encima de fotos/portadas (legibilidad del texto). */
 export const overlay = {
-  bottom: ["#08080c00", "#08080cb3", "#08080cf2"] as string[],
-  soft: ["#08080c00", "#08080c99"] as string[]
+  bottom: ["#0a060700", "#0a0607b3", "#0a0607f2"] as string[],
+  soft: ["#0a060700", "#0a060799"] as string[]
 };
 
 /** Tonos "glass" para paneles translúcidos sobre imágenes. */
 export const glass = {
-  bg: "rgba(14,14,22,0.62)",
+  bg: "rgba(18,10,11,0.62)",
   border: "rgba(255,255,255,0.12)"
 } as const;
 

@@ -14,25 +14,22 @@
 import React, { useState, useRef, useMemo, useEffect } from "react";
 import {
   View, Text, StyleSheet, Pressable, ScrollView, useWindowDimensions,
-  ActivityIndicator, Linking, Alert, TextInput, Keyboard, AppState, Switch, Vibration, ImageBackground
+  ActivityIndicator, Linking, Alert, TextInput, Keyboard, AppState, Switch, Vibration, Animated
 } from "react-native";
 import { Camera, useCameraPermission, useCameraDevice } from "react-native-vision-camera";
 import { useIsFocused, useRoute } from "@react-navigation/native";
 import { useKeepAwake } from "expo-keep-awake";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { recordSet, setRestForSet, resetActiveWorkout } from "@/modules/persistence/sessionRecorder";
+import { recordSet, setRestForSet } from "@/modules/persistence/sessionRecorder";
 import { audioCoach, isVoiceAvailable } from "@/modules/audioCoach/audioCoach";
 import * as cues from "@/modules/audioCoach/coachCues";
-import { Icon, Glyph } from "@/components/Icon";
+import { Icon } from "@/components/Icon";
 import { useVoiceControl, isVoiceControlAvailable } from "@/modules/voice/useVoiceControl";
 import { OwnSpeechFilter, describeCommand, type ParsedCommand } from "@/modules/voice/voiceCommands";
+import { VoiceGuide } from "@/modules/voice/VoiceGuide";
 
 import { EXERCISE_PRESETS, type ExercisePreset } from "@/modules/biomechanics/exercisePresets";
 import { colors, spacing, radius } from "@/theme/colors";
-import { getActiveWorkoutSummary, finishActiveWorkout, type WorkoutSummaryData } from "@/modules/entrenos/workoutSummary";
-import { WorkoutCompleteModal } from "@/modules/entrenos/WorkoutCompleteModal";
-import { ExerciseThumb, GradientFill } from "@/components/ui";
-import { COVERS } from "@/theme/images";
 import { usePoseDetection } from "./hooks/usePoseDetection";
 import { LiveFormEngine, EMPTY_SNAPSHOT, type LiveSnapshot } from "@/modules/biomechanics/liveFormEngine";
 import { FormGuideBox } from "./FormGuideBox";
@@ -168,9 +165,6 @@ export const CameraScreen: React.FC = () => {
   // --- v0.7: voz del coach + guardado de cada serie en SQLite ---
   const [voiceOn, setVoiceOn] = useState(true);
   const [prBanner, setPrBanner] = useState<string | null>(null);
-  // Entreno en curso (para ofrecer "Terminar entreno") y resumen final
-  const [activeSummary, setActiveSummary] = useState<WorkoutSummaryData | null>(null);
-  const [doneSummary, setDoneSummary] = useState<WorkoutSummaryData | null>(null);
   const throttler = useRef(new cues.CueThrottler()).current;
   const lastSetIdRef = useRef<string | null>(null);
   const recordedRef = useRef(false);        // la serie en curso ya se guardó
@@ -188,6 +182,26 @@ export const CameraScreen: React.FC = () => {
     setHeard(text);
     if (heardTimer.current) clearTimeout(heardTimer.current);
     heardTimer.current = setTimeout(() => setHeard(null), ms);
+  };
+  // --- v0.8.1: el HUD se oculta a los 3 s mientras grabas; reaparece al tocar o con una orden ---
+  const HUD_HIDE_MS = 3000;
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [hudVisible, setHudVisible] = useState(true);
+  const hudVisibleRef = useRef(true);
+  const hudAnim = useRef(new Animated.Value(1)).current;
+  const hudTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoHideRef = useRef(false);
+  const fadeHud = (to: 0 | 1) =>
+    Animated.timing(hudAnim, { toValue: to, duration: to === 1 ? 180 : 450, useNativeDriver: true }).start();
+  const wakeHud = () => {
+    if (hudTimer.current) clearTimeout(hudTimer.current);
+    if (!hudVisibleRef.current) { hudVisibleRef.current = true; setHudVisible(true); fadeHud(1); }
+    if (autoHideRef.current) {
+      hudTimer.current = setTimeout(() => {
+        if (!autoHideRef.current) return;
+        hudVisibleRef.current = false; setHudVisible(false); fadeHud(0);
+      }, HUD_HIDE_MS);
+    }
   };
   const say = (text: string, urgent = false) => {
     if (!voiceOn) return;
@@ -300,7 +314,7 @@ export const CameraScreen: React.FC = () => {
       const saved = await recordSet({ exerciseId, weightKg: extra, reps, partialReps: partial });
       lastSetIdRef.current = saved?.setId ?? null;
       if (saved?.isPR) {
-        setPrBanner(`¡Récord! 1RM ≈ ${Math.round(saved.est1rm)} kg`);
+        setPrBanner(`🏆 ¡Récord! 1RM ≈ ${Math.round(saved.est1rm)} kg`);
         say(cues.prCue);
         setTimeout(() => setPrBanner(null), 4500);
       }
@@ -308,28 +322,6 @@ export const CameraScreen: React.FC = () => {
       console.warn("[Camera] no se pudo guardar la serie:", err);
       recordedRef.current = false;
     }
-  };
-
-  useEffect(() => {
-    if (mode !== "select_exercise") return;
-    let alive = true;
-    getActiveWorkoutSummary().then((x) => { if (alive) setActiveSummary(x); }).catch(() => {});
-    return () => { alive = false; };
-  }, [mode]);
-
-  const finishWorkout = () => {
-    Alert.alert("Terminar entreno", "Se guardará tu sesión y verás el resumen.", [
-      { text: "Seguir entrenando", style: "cancel" },
-      {
-        text: "Terminar", onPress: async () => {
-          try {
-            const sum = await finishActiveWorkout(resetActiveWorkout);
-            setActiveSummary(null);
-            if (sum) setDoneSummary(sum);
-          } catch (e) { console.warn("[Camera] no se pudo terminar el entreno:", e); }
-        }
-      }
-    ]);
   };
 
   const goalReached = live.supportsReps && targetReps > 0 && count >= targetReps;
@@ -375,6 +367,19 @@ export const CameraScreen: React.FC = () => {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resting, restLeft]);
+
+  // Solo se oculta mientras se graba: no en descanso, pausa, editor de meta ni guía de voz.
+  const autoHide = mode === "tracking" && !resting && !paused && !goalOpen && !helpOpen;
+  autoHideRef.current = autoHide;
+  useEffect(() => {
+    if (autoHide) wakeHud();                    // se muestra y arranca la cuenta de 3 s
+    else {                                      // fuera de grabación: siempre visible
+      if (hudTimer.current) clearTimeout(hudTimer.current);
+      hudVisibleRef.current = true; setHudVisible(true); fadeHud(1);
+    }
+    return () => { if (hudTimer.current) clearTimeout(hudTimer.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoHide]);
 
   // --- Voz: número de cada repetición ("1, 2, … 7 última") ---
   useEffect(() => {
@@ -428,7 +433,8 @@ export const CameraScreen: React.FC = () => {
   const handleVoice = (p: ParsedCommand) => {
     const c = p.cmd;
     Vibration.vibrate(35);
-    showHeard(describeCommand(c, exerciseList));
+    wakeHud();
+    showHeard(`🎙 ${describeCommand(c, exerciseList)}`);
     switch (c.type) {
       case "start":
         startWithCountdown(); break;
@@ -474,8 +480,8 @@ export const CameraScreen: React.FC = () => {
       case "setReps":
         setTargetReps(c.reps); say(`${c.reps} repeticiones`, true); break;
       case "help":
-        showHeard("Di: inicia · detente · continúa · de nuevo · descanso · más tiempo · cuántas llevo · peso 60 kilos · o el nombre de un ejercicio", 7000);
-        say("Puedes decir: inicia, detente, continúa, de nuevo, descanso, más tiempo, cuántas llevo, o el nombre de un ejercicio", true);
+        setHelpOpen(true);
+        say("Aquí tienes los comandos", true);
         break;
     }
   };
@@ -486,7 +492,7 @@ export const CameraScreen: React.FC = () => {
     getContext: () => ({ mode: mode === "tracking" ? "tracking" : "menu", resting, exercises: exerciseList }),
     onCommand: (p) => voiceHandlerRef.current(p),
     filter: ownSpeech,
-    onStatus: (m) => showHeard(m, 5000)
+    onStatus: (m) => showHeard(`⚠️ ${m}`, 5000)
   });
   // Al salir de la pantalla se apaga el micrófono y se cancela la cuenta regresiva
   useEffect(() => { if (!isFocused) { voice.stop(); cancelPrep(); } }, [isFocused]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -499,7 +505,7 @@ export const CameraScreen: React.FC = () => {
         Alert.alert(
           "Permiso de cámara bloqueado",
           "Has denegado el permiso de cámara varias veces. Android ya no muestra el diálogo.\n\n" +
-          "Para concederlo, abre Ajustes → Aplicaciones → All-in-One Fitness → Permisos → Cámara → Permitir.",
+          "Para concederlo, abre Ajustes → Aplicaciones → TITAN WARRIOR → Permisos → Cámara → Permitir.",
           [
             { text: "Cancelar", style: "cancel" },
             { text: "Abrir Ajustes", style: "default", onPress: () => Linking.openSettings().catch(() => {}) }
@@ -609,20 +615,12 @@ export const CameraScreen: React.FC = () => {
         <Text style={styles.selectorSubtitle}>
           Toca un ejercicio para iniciar la cámara al instante.
         </Text>
-
-        {activeSummary && (
-          <Pressable style={styles.activeCard} onPress={finishWorkout}>
-            <Icon name="flash" size={22} color={colors.accent} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.activeTitle}>Entreno en curso</Text>
-              <Text style={styles.activeMeta}>
-                {activeSummary.totalSets} series · {activeSummary.totalVolumeKg.toLocaleString("es-PE")} kg
-              </Text>
-            </View>
-            <Text style={styles.activeBtn}>Terminar</Text>
-          </Pressable>
-        )}
-        <WorkoutCompleteModal visible={!!doneSummary} summary={doneSummary} onClose={() => setDoneSummary(null)} />
+        <Pressable style={styles.voiceGuideBtn} onPress={() => setHelpOpen(true)}>
+          <Icon name="mic-outline" size={18} color={colors.accent} />
+          <Text style={styles.voiceGuideBtnText}>Comandos de voz: ver qué puedes decir</Text>
+          <Icon name="chevron-forward" size={16} color={colors.textDim} />
+        </Pressable>
+        <VoiceGuide visible={helpOpen} onClose={() => setHelpOpen(false)} />
 
         {/* Steppers grandes */}
         <View style={styles.stepperRow}>
@@ -661,7 +659,7 @@ export const CameraScreen: React.FC = () => {
 
         {/* Buscador */}
         <View style={styles.searchBox}>
-          <Glyph emoji="🔍" size={16} color={colors.bright} />
+          <Text style={styles.searchIcon}>🔍</Text>
           <TextInput
             style={styles.searchInput}
             placeholder="Buscar ejercicio o músculo…"
@@ -691,13 +689,10 @@ export const CameraScreen: React.FC = () => {
                 style={styles.categoryHeader}
                 onPress={() => setCollapsedCats((c) => ({ ...c, [cat]: !isCollapsed }))}
               >
-                <ImageBackground source={COVERS[cat]} resizeMode="cover" style={styles.categoryBanner}>
-                  <GradientFill colors={["#08080c33", "#08080ce6"]} start={[0, 0]} end={[1, 0]} />
-                  <Glyph emoji={meta.emoji} size={20} color={colors.bright} />
-                  <Text style={styles.categoryLabel}>{meta.label}</Text>
-                  <Text style={styles.categoryCount}>{exercises.length}</Text>
-                  <Icon name={isCollapsed ? "chevron-forward" : "chevron-down"} size={16} color={colors.textMuted} />
-                </ImageBackground>
+                <Text style={styles.categoryEmoji}>{meta.emoji}</Text>
+                <Text style={styles.categoryLabel}>{meta.label}</Text>
+                <Text style={styles.categoryCount}>{exercises.length}</Text>
+                <Text style={styles.categoryChevron}>{isCollapsed ? "▸" : "▾"}</Text>
               </Pressable>
 
               {!isCollapsed && (
@@ -711,7 +706,7 @@ export const CameraScreen: React.FC = () => {
                         onPress={() => selectExercise(ex)}
                       >
                         <View style={[styles.exStripe, { backgroundColor: meta.color }]} />
-                        <ExerciseThumb exerciseId={ex.id} category={ex.category} size={44} style={{ marginBottom: spacing.xs }} />
+                        <Text style={styles.exEmoji}>{ex.emoji ?? "🏋️"}</Text>
                         <Text style={styles.exName}>{ex.name}</Text>
                         <Text style={styles.exMuscle}>{ex.primaryMuscle ?? ""}</Text>
                       </Pressable>
@@ -735,6 +730,7 @@ export const CameraScreen: React.FC = () => {
     <View
       key={reloadKey}
       style={styles.trackingContainer}
+      onTouchStart={wakeHud}
       onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
     >
       <Camera
@@ -750,7 +746,7 @@ export const CameraScreen: React.FC = () => {
         frameProcessor={resting ? undefined : frameProcessor}
       />
 
-      {/* Overlay de puntos del esqueleto */}
+      {/* Overlay de puntos del esqueleto: SIEMPRE visible (también con el HUD oculto) */}
       {!resting && pose && pose._hasData ? (
         <SkeletonPoints pose={pose} width={box.w} height={box.h} mirror={cameraPosition === "front"} />
       ) : null}
@@ -764,14 +760,7 @@ export const CameraScreen: React.FC = () => {
           </Text>
         </View>
       )}
-      {/* Lectura en vivo: te dice a qué ángulo hay que llegar para que cuente la rep */}
-      {!resting && !goalReached && live.bodyVisible && live.supportsReps && live.armed && (
-        <View style={styles.poseStatus} pointerEvents="none">
-          <Text style={styles.poseStatusInfo}>
-            Ángulo {Math.round(live.angle)}° · cuenta al bajar de {Math.round(live.countAtDeg)}°
-          </Text>
-        </View>
-      )}
+      {/* Avisos de problema (cuerpo perdido / FPS bajos): SIEMPRE visibles */}
       {!resting && !goalReached && (!live.bodyVisible || (fps > 0 && fps < 12)) && (
         <View style={styles.poseStatus} pointerEvents="none">
           {poseAvailable ? (
@@ -781,6 +770,16 @@ export const CameraScreen: React.FC = () => {
           ) : (
             <Text style={styles.poseStatusInfo}>ML Kit no disponible</Text>
           )}
+        </View>
+      )}
+
+      {/* Lo que SÍ se oculta: lectura de ángulo y cuadro de técnica */}
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: hudAnim }]} pointerEvents="none">
+      {!resting && !goalReached && live.bodyVisible && live.supportsReps && live.armed && (
+        <View style={styles.poseStatus} pointerEvents="none">
+          <Text style={styles.poseStatusInfo}>
+            Ángulo {Math.round(live.angle)}° · cuenta al bajar de {Math.round(live.countAtDeg)}°
+          </Text>
         </View>
       )}
 
@@ -794,11 +793,12 @@ export const CameraScreen: React.FC = () => {
           hint={preset.calibrationHint}
         />
       )}
+      </Animated.View>
 
       {/* Pantalla de descanso: cámara y detección apagadas */}
       {resting && (
         <View style={styles.restOverlay}>
-          <Text style={styles.restOverlayTitle}>Descanso</Text>
+          <Text style={styles.restOverlayTitle}>😮‍💨 Descanso</Text>
           <Text style={styles.restOverlayTime}>{formatRest(Math.max(0, restLeft))}</Text>
           <Text style={styles.restOverlayHint}>
             Serie {setNumber} completada · {count} rep{count === 1 ? "" : "s"}
@@ -834,24 +834,27 @@ export const CameraScreen: React.FC = () => {
       )}
       {prBanner && (
         <View style={styles.prBanner} pointerEvents="none">
-          <Icon name="trophy" size={18} color="#08080c" />
           <Text style={styles.prBannerText}>{prBanner}</Text>
         </View>
       )}
 
-      {/* HUD mínimo */}
+      {/* HUD mínimo (se oculta solo; mientras está oculto, un toque lo despierta) */}
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: hudAnim }]} pointerEvents={hudVisible ? "box-none" : "none"}>
       <View style={styles.hudTop}>
         <Pressable style={styles.hudBtn} onPress={() => { flushSet(); setMode("select_exercise"); }}>
           <Text style={styles.hudBtnText}>← Atrás</Text>
         </Pressable>
-        <Text style={styles.hudTitle}>{preset.name}</Text>
+        <Text style={styles.hudTitle}>{preset.emoji} {preset.name}</Text>
         <View style={styles.hudTopRight}>
+          <Pressable style={styles.hudBtn} onPress={() => setHelpOpen(true)} hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}>
+            <Icon name="help-circle-outline" size={18} color="#fff" />
+          </Pressable>
           <Pressable
             style={[styles.hudBtn, voice.listening && { backgroundColor: colors.accent }]}
             onPress={voice.toggle}
             hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
           >
-            <Icon name={voice.listening ? "mic" : "mic-off-outline"} size={18} color={voice.listening ? "#08080c" : isVoiceControlAvailable() ? "#fff" : "#888"} />
+            <Icon name={voice.listening ? "mic" : "mic-off-outline"} size={18} color={voice.listening ? "#0a0607" : isVoiceControlAvailable() ? "#fff" : "#888"} />
           </Pressable>
           <Pressable
             style={styles.hudBtn}
@@ -865,7 +868,7 @@ export const CameraScreen: React.FC = () => {
             onPress={() => setCameraPosition((p) => p === "back" ? "front" : "back")}
             hitSlop={{ top: 12, bottom: 12, left: 6, right: 6 }}
           >
-            <Icon name="camera-reverse-outline" size={18} color={colors.bright} />
+            <Text style={styles.hudBtnText}>🔄</Text>
           </Pressable>
         </View>
       </View>
@@ -882,7 +885,7 @@ export const CameraScreen: React.FC = () => {
                 onPress={() => setGoal(g)}
               >
                 <Text style={[styles.goalChipText, goal === g && { color: colors.bg }]}>
-                  {GOAL_META[g].label}
+                  {GOAL_META[g].emoji} {GOAL_META[g].label}
                 </Text>
                 <Text style={[styles.goalChipHint, goal === g && { color: colors.bg }]}>{GOAL_META[g].hint}</Text>
               </Pressable>
@@ -934,6 +937,29 @@ export const CameraScreen: React.FC = () => {
           </Pressable>
         )}
       </View>
+      </Animated.View>
+
+      {/* Contador compacto: con el HUD oculto, el número de reps se queda abajo, grande y legible */}
+      {mode === "tracking" && !resting && (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.miniCountWrap, { opacity: hudAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
+        >
+          <View style={styles.miniCount}>
+            <Text style={styles.miniCountNum}>{count}</Text>
+            <Text style={styles.miniCountSub}>/ {targetReps}</Text>
+          </View>
+        </Animated.View>
+      )}
+
+      {/* Mientras el HUD está oculto, un toque en cualquier parte lo despierta (sin pulsar nada debajo) */}
+      {!hudVisible && autoHide && (
+        <Pressable style={[StyleSheet.absoluteFill, { zIndex: 40 }]} onPress={wakeHud} />
+      )}
+      {/* Punto naranja: el micrófono sigue escuchando aunque el HUD esté oculto */}
+      {!hudVisible && voice.listening && <View style={styles.listenDot} pointerEvents="none" />}
+
+      <VoiceGuide visible={helpOpen} onClose={() => setHelpOpen(false)} />
     </View>
   );
 };
@@ -944,21 +970,14 @@ export const CameraScreen: React.FC = () => {
 const styles = StyleSheet.create({
   scroll: { flex: 1, backgroundColor: colors.bg },
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg, padding: spacing.lg },
-  title: { color: colors.bright, fontSize: 22, fontFamily: "Inter-Bold", marginBottom: spacing.lg },
+  title: { color: colors.bright, fontSize: 22, fontWeight: "700", marginBottom: spacing.lg },
   hint: { color: colors.textMuted, fontSize: 13, textAlign: "center", marginBottom: spacing.lg, paddingHorizontal: spacing.lg, lineHeight: 19 },
   btn: { backgroundColor: colors.accent, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center" },
-  btnText: { color: colors.bg, fontFamily: "Inter-ExtraBold", fontSize: 16 },
+  btnText: { color: colors.bg, fontWeight: "800", fontSize: 16 },
 
   // Selector
   selectorContainer: { padding: spacing.lg, paddingTop: spacing.xl + 12, paddingBottom: spacing.xxl },
-  activeCard: {
-    flexDirection: "row", alignItems: "center", gap: spacing.md, backgroundColor: colors.accentDim, borderWidth: 1,
-    borderColor: colors.accent + "66", borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.lg
-  },
-  activeTitle: { color: colors.bright, fontSize: 15, fontFamily: "Inter-ExtraBold" },
-  activeMeta: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
-  activeBtn: { color: colors.accent, fontSize: 14, fontFamily: "Inter-ExtraBold" },
-  selectorTitle: { color: colors.bright, fontSize: 28, fontFamily: "Inter-ExtraBold", marginBottom: spacing.xs },
+  selectorTitle: { color: colors.bright, fontSize: 28, fontWeight: "800", marginBottom: spacing.xs },
   selectorSubtitle: { color: colors.textMuted, fontSize: 14, marginBottom: spacing.lg, lineHeight: 19 },
 
   stepperRow: { flexDirection: "row", gap: spacing.md, marginBottom: spacing.lg },
@@ -966,8 +985,8 @@ const styles = StyleSheet.create({
   stepperLabel: { color: colors.textMuted, fontSize: 12, marginBottom: spacing.sm, textAlign: "center" },
   stepperControls: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.md },
   stepperBtn: { backgroundColor: colors.accent, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  stepperBtnText: { color: colors.bg, fontSize: 22, fontFamily: "Inter-ExtraBold" },
-  stepperValue: { color: colors.bright, fontSize: 22, fontFamily: "Inter-ExtraBold", minWidth: 50, textAlign: "center" },
+  stepperBtnText: { color: colors.bg, fontSize: 22, fontWeight: "900" },
+  stepperValue: { color: colors.bright, fontSize: 22, fontWeight: "800", minWidth: 50, textAlign: "center" },
 
   // Buscador
   searchBox: {
@@ -978,68 +997,73 @@ const styles = StyleSheet.create({
   },
   searchIcon: { fontSize: 16 },
   searchInput: { flex: 1, color: colors.bright, fontSize: 15, paddingVertical: 0 },
-  searchClear: { color: colors.textMuted, fontSize: 16, fontFamily: "Inter-Bold", paddingHorizontal: 6 },
+  searchClear: { color: colors.textMuted, fontSize: 16, fontWeight: "700", paddingHorizontal: 6 },
 
   // Categorías
   categoryBlock: { marginBottom: spacing.lg },
   categoryHeader: {
-    borderRadius: radius.lg, overflow: "hidden",
-    borderWidth: 1, borderColor: colors.line, marginBottom: spacing.sm
-  },
-  categoryBanner: {
     flexDirection: "row", alignItems: "center", gap: spacing.sm,
-    paddingVertical: spacing.lg, paddingHorizontal: spacing.md
+    paddingVertical: spacing.sm, paddingHorizontal: spacing.sm,
+    backgroundColor: colors.bgCard, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.sm
   },
   categoryEmoji: { fontSize: 18 },
-  categoryLabel: { color: colors.bright, fontSize: 16, fontFamily: "Inter-Bold", flex: 1 },
-  categoryCount: { color: colors.textMuted, fontSize: 12, fontFamily: "Inter-Bold", backgroundColor: colors.bg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
+  categoryLabel: { color: colors.bright, fontSize: 16, fontWeight: "700", flex: 1 },
+  categoryCount: { color: colors.textMuted, fontSize: 12, fontWeight: "700", backgroundColor: colors.bg, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
   categoryChevron: { color: colors.textMuted, fontSize: 14, marginLeft: 4 },
 
   exGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  exCard: { width: "47%", backgroundColor: colors.bgCard, padding: spacing.md, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, position: "relative", overflow: "hidden" },
+  exCard: { width: "47%", backgroundColor: colors.bgCard, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim, position: "relative", overflow: "hidden" },
   exStripe: { position: "absolute", left: 0, top: 0, bottom: 0, width: 4 },
   exEmoji: { fontSize: 28, marginBottom: spacing.xs },
-  exName: { color: colors.bright, fontSize: 14, fontFamily: "Inter-Bold", marginBottom: 2 },
+  exName: { color: colors.bright, fontSize: 14, fontWeight: "700", marginBottom: 2 },
   exMuscle: { color: colors.textMuted, fontSize: 11 },
 
   footerHint: { color: colors.textMuted, fontSize: 12, textAlign: "center", marginTop: spacing.md, marginBottom: spacing.xxl },
 
   // Tracking
   trackingContainer: { flex: 1, backgroundColor: "#000" },
-  heardBanner: { position: "absolute", top: 150, alignSelf: "center", backgroundColor: "rgba(20,20,32,0.92)", borderColor: "rgba(255,107,53,0.6)", borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, maxWidth: "90%", zIndex: 20 },
-  heardText: { color: "#fff", fontFamily: "Inter-Bold", fontSize: 13, textAlign: "center" },
+  voiceGuideBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.dim, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 12, marginBottom: spacing.lg },
+  voiceGuideBtnText: { color: colors.text, fontWeight: "700", fontSize: 13, flex: 1 },
+  miniCountWrap: { position: "absolute", bottom: 34, left: 0, right: 0, alignItems: "center", zIndex: 25 },
+  miniCount: { flexDirection: "row", alignItems: "baseline", gap: 8, backgroundColor: "rgba(8,10,14,0.55)", paddingHorizontal: 26, paddingVertical: 6, borderRadius: 34 },
+  miniCountNum: { color: "#ffffff", fontSize: 64, fontWeight: "900", textShadowColor: "rgba(0,0,0,0.7)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
+  miniCountSub: { color: "rgba(255,255,255,0.7)", fontSize: 22, fontWeight: "800" },
+  listenDot: { position: "absolute", top: 18, right: 18, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent, opacity: 0.85, zIndex: 30 },
+  heardBanner: { position: "absolute", top: 150, alignSelf: "center", backgroundColor: "rgba(20,20,32,0.92)", borderColor: "rgba(242,178,48,0.6)", borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, maxWidth: "90%", zIndex: 20 },
+  heardText: { color: "#fff", fontWeight: "700", fontSize: 13, textAlign: "center" },
   pausedBanner: { position: "absolute", top: "42%", alignSelf: "center", backgroundColor: "rgba(0,0,0,0.7)", paddingHorizontal: 20, paddingVertical: 12, borderRadius: 16, zIndex: 20 },
-  pausedText: { color: "#facc15", fontFamily: "Inter-ExtraBold", fontSize: 16 },
-  prBanner: { position: "absolute", top: 96, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#facc15", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 24, zIndex: 20, shadowColor: "#facc15", shadowOpacity: 0.6, shadowRadius: 16, elevation: 10 },
-  prBannerText: { color: "#08080c", fontFamily: "Inter-ExtraBold", fontSize: 15 },
+  pausedText: { color: "#facc15", fontWeight: "900", fontSize: 16 },
+  prBanner: { position: "absolute", top: 96, alignSelf: "center", backgroundColor: "#facc15", paddingHorizontal: 18, paddingVertical: 10, borderRadius: 24, zIndex: 20 },
+  prBannerText: { color: "#0a0607", fontWeight: "900", fontSize: 15 },
   hudTop: { position: "absolute", top: 40, left: 12, right: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   hudTopRight: { flexDirection: "row", gap: 6, alignItems: "center" },
   hudBtn: { backgroundColor: "rgba(8,10,14,0.85)", paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.dim },
-  hudBtnText: { color: colors.bright, fontFamily: "Inter-Bold", fontSize: 13 },
-  hudTitle: { color: colors.bright, fontSize: 16, fontFamily: "Inter-ExtraBold", backgroundColor: "rgba(8,10,14,0.85)", paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm },
+  hudBtnText: { color: colors.bright, fontWeight: "700", fontSize: 13 },
+  hudTitle: { color: colors.bright, fontSize: 16, fontWeight: "800", backgroundColor: "rgba(8,10,14,0.85)", paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.sm },
 
   poseStatus: { position: "absolute", top: 90, left: 12, right: 12, alignItems: "center" },
-  poseStatusOk: { backgroundColor: "rgba(34,197,94,0.9)", color: "#fff", fontSize: 12, fontFamily: "Inter-Bold", paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.sm },
-  poseStatusWarn: { backgroundColor: "rgba(245,158,11,0.9)", color: "#000", fontSize: 12, fontFamily: "Inter-Bold", paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.sm },
-  poseStatusInfo: { backgroundColor: "rgba(8,10,14,0.85)", color: colors.textMuted, fontSize: 11, fontFamily: "Inter-SemiBold", paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.dim },
+  poseStatusOk: { backgroundColor: "rgba(34,197,94,0.9)", color: "#fff", fontSize: 12, fontWeight: "700", paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.sm },
+  poseStatusWarn: { backgroundColor: "rgba(245,158,11,0.9)", color: "#000", fontSize: 12, fontWeight: "700", paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.sm },
+  poseStatusInfo: { backgroundColor: "rgba(8,10,14,0.85)", color: colors.textMuted, fontSize: 11, fontWeight: "600", paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.dim },
 
   guideBox: {
     position: "absolute", top: 130, left: 12, right: 12,
     backgroundColor: "rgba(8,10,14,0.92)", padding: spacing.md,
     borderRadius: radius.md, borderWidth: 1, borderColor: colors.accent
   },
-  guideTitle: { color: colors.bright, fontSize: 13, fontFamily: "Inter-ExtraBold", marginBottom: 4 },
+  guideTitle: { color: colors.bright, fontSize: 13, fontWeight: "800", marginBottom: 4 },
   guideText: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginBottom: 4 },
   guideMeta: { color: colors.dim, fontSize: 11, fontStyle: "italic" },
 
   hudBottom: { position: "absolute", bottom: 40, left: 12, right: 12, flexDirection: "row", gap: spacing.sm, justifyContent: "space-around" },
   hudStat: { backgroundColor: "rgba(8,10,14,0.85)", padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim, alignItems: "center", minWidth: 90 },
   hudStatLabel: { color: colors.textMuted, fontSize: 11, marginBottom: 4 },
-  hudStatValue: { color: colors.bright, fontSize: 24, fontFamily: "Inter-ExtraBold" },
+  hudStatValue: { color: colors.bright, fontSize: 24, fontWeight: "900" },
   hudStatUnit: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
   hudStatRow: { flexDirection: "row", gap: 6, marginTop: 6 },
   hudStepperBtn: { backgroundColor: colors.accent, width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-  hudStepperText: { color: colors.bg, fontSize: 18, fontFamily: "Inter-ExtraBold" },
+  hudStepperText: { color: colors.bg, fontSize: 18, fontWeight: "900" },
 
   // Peso extra
   extraRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: spacing.sm },
@@ -1054,14 +1078,14 @@ const styles = StyleSheet.create({
     position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
     backgroundColor: "rgba(8,10,14,0.97)", alignItems: "center", justifyContent: "center", padding: spacing.lg
   },
-  restOverlayTitle: { color: "#fff", fontSize: 22, fontFamily: "Inter-ExtraBold", marginBottom: spacing.sm },
-  restOverlayTime: { color: colors.accent, fontSize: 64, fontFamily: "Inter-ExtraBold", marginBottom: spacing.sm },
+  restOverlayTitle: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: spacing.sm },
+  restOverlayTime: { color: colors.accent, fontSize: 64, fontWeight: "900", marginBottom: spacing.sm },
   restOverlayHint: { color: colors.textMuted, fontSize: 13, textAlign: "center", lineHeight: 19, marginBottom: spacing.lg },
   restRow: { flexDirection: "row", gap: spacing.md, marginBottom: spacing.md },
   restBtn: { backgroundColor: "rgba(255,255,255,0.08)", paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.dim },
   restBtnPrimary: { backgroundColor: colors.accent, borderColor: colors.accent },
-  restBtnText: { color: colors.bright, fontFamily: "Inter-ExtraBold", fontSize: 14 },
-  restTitle: { color: "#fff", fontSize: 16, fontFamily: "Inter-ExtraBold" },
+  restBtnText: { color: colors.bright, fontWeight: "800", fontSize: 14 },
+  restTitle: { color: "#fff", fontSize: 16, fontWeight: "800" },
   restText: { color: "#fff", fontSize: 13, marginTop: 4 },
 
   // Editor de objetivo
@@ -1069,11 +1093,11 @@ const styles = StyleSheet.create({
     position: "absolute", bottom: 150, left: 12, right: 12, padding: spacing.md, borderRadius: radius.md,
     backgroundColor: "rgba(8,10,14,0.92)", borderWidth: 1, borderColor: colors.accent, gap: spacing.sm
   },
-  goalTitle: { color: colors.bright, fontSize: 14, fontFamily: "Inter-ExtraBold" },
+  goalTitle: { color: colors.bright, fontSize: 14, fontWeight: "800" },
   goalChips: { flexDirection: "row", gap: spacing.sm },
   goalChip: { flex: 1, paddingVertical: 8, paddingHorizontal: 6, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.dim, alignItems: "center" },
   goalChipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  goalChipText: { color: colors.bright, fontSize: 12, fontFamily: "Inter-ExtraBold" },
+  goalChipText: { color: colors.bright, fontSize: 12, fontWeight: "800" },
   goalChipHint: { color: colors.textMuted, fontSize: 10, marginTop: 2 },
   goalLabel: { color: colors.textMuted, fontSize: 12, marginRight: spacing.sm }
 });
