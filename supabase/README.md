@@ -95,3 +95,14 @@ con inicio de sesión anónimo y políticas basadas en `auth.uid()`.
 - No hay "olvidé mi contraseña" (haría falta una página web de restablecimiento); con Google no se necesita.
 - No se respaldan: fotos de «Análisis físico» (rutas locales), videos de series, ni la clave de USDA.
 - Sin probar contra un Supabase real: validado con SQLite real y una nube simulada (`npm run test:cloud`).
+
+
+### Poner las claves en la app (si ves "Esta compilación no tiene la nube configurada")
+La app lee `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY` **al compilar**; si no están, la
+pantalla de cuenta lo avisa. En Supabase: *Project Settings → API* (copia "Project URL" y la clave **anon public**;
+la `service_role` nunca va en la app).
+- **GitHub Actions (tu APK):** repo → *Settings → Secrets and variables → Actions → New repository secret*:
+  crea `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`, y vuelve a lanzar *Build Android APK*.
+  El workflow ya los pasa a la compilación y avisa si faltan.
+- **Local:** copia `.env.example` a `.env` y reinicia `npx expo start -c`.
+- **EAS Build:** `eas secret:create --name EXPO_PUBLIC_SUPABASE_URL --value ...` (y lo mismo con la anon key).
