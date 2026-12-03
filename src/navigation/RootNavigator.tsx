@@ -14,6 +14,8 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Pressable, Text, View, ScrollView } from "react-native";
 import { colors, spacing } from "@/theme/colors";
+import { AvatarButton } from "@/modules/avatar/AvatarButton";
+import { ProfileHeaderCard } from "@/modules/avatar/ProfileHeaderCard";
 
 import { CameraScreen } from "@/modules/camera/CameraScreen";
 import { ReadinessScreen } from "@/modules/intelligence/ReadinessScreen";
@@ -126,6 +128,7 @@ const TabBarMoreScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   ];
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg, padding: spacing.lg }}>
+      <ProfileHeaderCard />
       <Text style={{ color: colors.bright, fontSize: 28, fontWeight: "800", marginBottom: spacing.lg }}>Más</Text>
       {items.map(item => (
         <Pressable
@@ -161,15 +164,7 @@ export const RootNavigator: React.FC = () => {
               headerTintColor: colors.bright,
               headerTitleStyle: { fontFamily: "sans-serif-condensed", fontWeight: "700", fontSize: 22, letterSpacing: 0.6, textTransform: "uppercase" },
               headerTitleAlign: "left",
-              headerRight: () => (
-                <Pressable
-                  onPress={() => navigation.navigate("More")}
-                  style={{ marginRight: spacing.md }}
-                  hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                >
-                  <Icon name="ellipsis-horizontal-circle-outline" size={26} color={colors.accent} />
-                </Pressable>
-              ),
+              headerRight: () => <AvatarButton size={36} style={{ marginRight: spacing.md }} />,
               tabBarActiveTintColor: colors.accent,
               tabBarInactiveTintColor: colors.textMuted,
               tabBarStyle: {

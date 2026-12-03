@@ -4,7 +4,7 @@
  * pasos, sueño), readiness, recuperación muscular y accesos rápidos.
  * Cada bloque carga por separado: si Health Connect falla, el resto sigue.
  */
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, ScrollView, StyleSheet, RefreshControl, Pressable } from "react-native";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,6 +23,9 @@ import { MuscleRecoveryCard } from "@/modules/muscles/MuscleRecoveryCard";
 import { Card, SectionHeader, ProgressRing, PrimaryButton } from "@/components/ui";
 import { useStats, useAchievements } from "@/modules/stats/useStats";
 import { Icon, type IconName } from "@/components/Icon";
+import { AvatarButton } from "@/modules/avatar/AvatarButton";
+import { useAvatarStore } from "@/modules/avatar/avatarStore";
+import { consistencyDays } from "@/modules/avatar/frames";
 
 const DAY_NAMES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
 const STEP_GOAL = 10000;
@@ -63,6 +66,11 @@ export const HomeScreen: React.FC = () => {
   const { bundle: statsBundle } = useStats();
   const streak = statsBundle?.streak.current ?? 0;
   const { fresh, dismissFresh } = useAchievements(statsBundle);
+  // Días de constancia -> marco de la foto de perfil
+  const setTenure = useAvatarStore((s) => s.setTenure);
+  useEffect(() => {
+    if (statsBundle) setTenure(consistencyDays(statsBundle.snapshot.trainingDays, statsBundle.today));
+  }, [statsBundle, setTenure]);
 
   const trainingProfile = useTrainingProfile();
   const todayRoutine: Routine | undefined = React.useMemo(
@@ -127,9 +135,7 @@ export const HomeScreen: React.FC = () => {
             <Text style={styles.streakText}>{streak} {streak === 1 ? "día" : "días"}</Text>
           </Pressable>
         )}
-        <Pressable onPress={() => navigation.navigate("More")} style={styles.menuBtn} hitSlop={8}>
-          <Icon name="ellipsis-horizontal" size={20} color={colors.bright} />
-        </Pressable>
+        <AvatarButton size={46} />
       </View>
 
       {/* Logros nuevos */}

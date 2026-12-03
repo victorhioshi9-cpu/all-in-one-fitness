@@ -38,6 +38,7 @@ import { widgetBridge } from "@/modules/widget/widgetBridge";
 import { colors } from "@/theme/colors";
 import { loadAppFonts, applyDefaultFont } from "@/theme/fonts";
 
+import { useAvatarStore } from "@/modules/avatar/avatarStore";
 // Pasos cuyo fallo NO debe bloquear el arranque de la UI.
 const BEST_EFFORT_STEPS = new Set([
   "supabase",
@@ -100,6 +101,8 @@ function AppInner() {
   // Pantalla de bienvenida TITAN WARRIOR: video + animacion mientras termina el arranque.
   const [showWelcome, setShowWelcome] = useState(true);
   const [startupDone, setStartupDone] = useState(false);
+
+  useEffect(() => { useAvatarStore.getState().load(); }, []);
 
   useEffect(() => {
     loadAppFonts()
