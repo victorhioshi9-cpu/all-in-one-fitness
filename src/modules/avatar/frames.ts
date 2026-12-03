@@ -22,16 +22,18 @@ export interface FrameTier {
   rings: string[];
   glow: string;
   gem: boolean;
+  /** Brillo giratorio + halo pulsante. */
+  animated: boolean;
 }
 
 export const MAX_GAP_DAYS = 7;
 
 export const FRAME_TIERS: FrameTier[] = [
-  { id: "bronze",   label: "Bronce",   minDays: 30, rings: ["#cd7f32", "#8c5a2b"],                       glow: "#cd7f32", gem: false },
-  { id: "silver",   label: "Plata",    minDays: 45, rings: ["#f3f4f6", "#9ca3af"],                       glow: "#d1d5db", gem: false },
-  { id: "gold",     label: "Oro",      minDays: 60, rings: ["#fde047", "#f2b230", "#b7791f"],            glow: "#facc15", gem: false },
-  { id: "diamond",  label: "Diamante", minDays: 75, rings: ["#a5f3fc", "#38bdf8", "#67e8f9"],            glow: "#22d3ee", gem: true },
-  { id: "platinum", label: "Platino Diamante", minDays: 90, rings: ["#ffffff", "#c4b5fd", "#67e8f9", "#e5e7eb"], glow: "#a78bfa", gem: true }
+  { id: "bronze",   label: "Bronce",   minDays: 30, rings: ["#cd7f32", "#8c5a2b"],                       glow: "#cd7f32", gem: false, animated: false },
+  { id: "silver",   label: "Plata",    minDays: 45, rings: ["#f3f4f6", "#9ca3af"],                       glow: "#d1d5db", gem: false, animated: false },
+  { id: "gold",     label: "Oro",      minDays: 60, rings: ["#fde047", "#f2b230", "#b7791f"],            glow: "#facc15", gem: false, animated: false },
+  { id: "diamond",  label: "Diamante", minDays: 75, rings: ["#a5f3fc", "#38bdf8", "#67e8f9"],            glow: "#22d3ee", gem: true, animated: true },
+  { id: "platinum", label: "Platino Diamante", minDays: 90, rings: ["#ffffff", "#c4b5fd", "#67e8f9", "#e5e7eb"], glow: "#a78bfa", gem: true, animated: true }
 ];
 
 export const tierById = (id: FrameId): FrameTier | null =>

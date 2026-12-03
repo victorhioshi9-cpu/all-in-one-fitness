@@ -6,20 +6,24 @@ import { useSettingsStore } from "@/store/settingsStore";
 import { useStats } from "@/modules/stats/useStats";
 import { Icon } from "@/components/Icon";
 import { AvatarFrame } from "./AvatarFrame";
-import { useAvatarStore, useActiveFrame } from "./avatarStore";
+import { useAvatarStore, useActiveFrame, useActiveTitle } from "./avatarStore";
 import { FRAME_TIERS, consistencyDays, nextTier } from "./frames";
+import { TITLES, unlockedTitleIds } from "./titles";
 import { pickFromGallery, pickFromCamera, type PickResult } from "./pickPhoto";
 
 export const ProfileHeaderCard: React.FC = () => {
   const name = useSettingsStore((s) => s.displayName);
-  const { photoUri, tenureDays, selectedFrame, setPhotoFromUri, removePhoto, setTenure, selectFrame } =
-    useAvatarStore();
+  const { photoUri, tenureDays, selectedFrame, titleIds, selectedTitle,
+    setPhotoFromUri, removePhoto, syncProgress, selectFrame, selectTitle } = useAvatarStore();
   const active = useActiveFrame();
+  const title = useActiveTitle();
   const { bundle } = useStats();
 
   useEffect(() => {
-    if (bundle) setTenure(consistencyDays(bundle.snapshot.trainingDays, bundle.today));
-  }, [bundle, setTenure]);
+    if (!bundle) return;
+    const days = consistencyDays(bundle.snapshot.trainingDays, bundle.today);
+    syncProgress(days, unlockedTitleIds(bundle.snapshot, days));
+  }, [bundle, syncProgress]);
 
   const handle = async (r: PickResult) => {
     if (!r) return;
@@ -50,6 +54,7 @@ export const ProfileHeaderCard: React.FC = () => {
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.name} numberOfLines={1}>{name || "Tu perfil"}</Text>
+          <Text style={styles.title} numberOfLines={1}>{title.label}</Text>
           <Text style={styles.sub}>
             {active ? `Marco ${active.label}` : "Sin marco todavía"} · {tenureDays} {tenureDays === 1 ? "día" : "días"} de constancia
           </Text>
@@ -77,7 +82,7 @@ export const ProfileHeaderCard: React.FC = () => {
                 ? selectFrame(t.id)
                 : Alert.alert(t.label, `Se desbloquea con ${t.minDays} días de constancia (te faltan ${t.minDays - tenureDays}).`)}
             >
-              <AvatarFrame size={44} uri={photoUri} tier={t} initial={name ? name.trim().charAt(0).toUpperCase() : undefined} />
+              <AvatarFrame size={44} animate={false} uri={photoUri} tier={t} initial={name ? name.trim().charAt(0).toUpperCase() : undefined} />
               <Text style={[styles.slotText, on && styles.slotTextOn]} numberOfLines={1}>
                 {t.id === "platinum" ? "Platino" : t.label}
               </Text>
@@ -87,6 +92,26 @@ export const ProfileHeaderCard: React.FC = () => {
       </View>
       <Pressable onPress={() => selectFrame("auto")}>
         <Text style={styles.auto}>{selectedFrame === "auto" ? "✓ Automático (el más alto)" : "Usar automático (el más alto)"}</Text>
+      </Pressable>
+
+      <Text style={styles.sectionLabel}>MIS TÍTULOS</Text>
+      <View style={styles.chips}>
+        {TITLES.map((t) => {
+          const unlocked = titleIds.includes(t.id);
+          const on = selectedTitle === t.id || (selectedTitle === "auto" && title.id === t.id);
+          return (
+            <Pressable
+              key={t.id}
+              style={[styles.chip, on && styles.chipOn, !unlocked && { opacity: 0.35 }]}
+              onPress={() => unlocked ? selectTitle(t.id) : Alert.alert(t.label, `Cómo conseguirlo: ${t.hint}.`)}
+            >
+              <Text style={[styles.chipText, on && styles.chipTextOn]}>{unlocked ? t.label : `🔒 ${t.label}`}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Pressable onPress={() => selectTitle("auto")}>
+        <Text style={styles.auto}>{selectedTitle === "auto" ? "✓ Título automático (el más alto)" : "Usar título automático (el más alto)"}</Text>
       </Pressable>
       <Text style={styles.rule}>Constancia = días entrenando sin parar más de 7 días seguidos.</Text>
     </View>
@@ -104,6 +129,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent, alignItems: "center", justifyContent: "center"
   },
   name: { color: colors.bright, fontSize: 20, fontWeight: "800" },
+  title: { color: colors.accent, fontSize: 13, fontWeight: "800", marginTop: 1 },
   sub: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
   barBg: { height: 6, borderRadius: 3, backgroundColor: colors.dim, marginTop: spacing.sm, overflow: "hidden" },
   barFill: { height: 6, backgroundColor: colors.accent },
@@ -114,5 +140,10 @@ const styles = StyleSheet.create({
   slotText: { color: colors.textMuted, fontSize: 10, marginTop: 4, fontWeight: "600" },
   slotTextOn: { color: colors.accent, fontWeight: "800" },
   auto: { color: colors.accent, fontSize: 12, fontWeight: "700", marginTop: spacing.md },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  chip: { borderRadius: radius.xl, borderWidth: 1, borderColor: colors.dim, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: colors.surface },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accentDim },
+  chipText: { color: colors.textMuted, fontSize: 12, fontWeight: "600" },
+  chipTextOn: { color: colors.accent, fontWeight: "800" },
   rule: { color: colors.textDim, fontSize: 11, marginTop: 4 }
 });

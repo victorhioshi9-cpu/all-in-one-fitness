@@ -1,6 +1,6 @@
-/** AvatarFrame.tsx - Foto circular con marco (anillos concéntricos + brillo + gema). */
-import React from "react";
-import { View, Image, Text, StyleSheet } from "react-native";
+/** AvatarFrame.tsx - Foto circular con marco (anillos + brillo). Diamante y Platino brillan en movimiento. */
+import React, { useEffect, useRef } from "react";
+import { View, Image, Text, Animated, Easing, StyleSheet } from "react-native";
 import { colors } from "@/theme/colors";
 import { Icon } from "@/components/Icon";
 import type { FrameTier } from "./frames";
@@ -12,21 +12,51 @@ interface Props {
   uri: string | null;
   tier: FrameTier | null;
   initial?: string;
+  /** false = sin animación (miniaturas). */
+  animate?: boolean;
 }
 
-export const AvatarFrame: React.FC<Props> = ({ size, uri, tier, initial }) => {
+export const AvatarFrame: React.FC<Props> = ({ size, uri, tier, initial, animate = true }) => {
   const rings = tier?.rings ?? [];
   const pad = rings.length ? rings.length * RING_W + 2 : 2;
   const photo = size - pad * 2;
   const gem = Math.max(14, Math.round(size * 0.3));
+  const fancy = !!tier?.animated && animate;
+
+  const spin = useRef(new Animated.Value(0)).current;
+  const pulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!fancy) return;
+    const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 3200, easing: Easing.linear, useNativeDriver: true }));
+    const b = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
+    ]));
+    a.start(); b.start();
+    return () => { a.stop(); b.stop(); };
+  }, [fancy, spin, pulse]);
+
+  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
+  const spark = Math.max(5, Math.round(size * 0.09));
+  const halo = Math.max(2, Math.round(size * 0.08));
 
   return (
     <View
       style={[
         { width: size, height: size },
-        tier && { shadowColor: tier.glow, shadowOpacity: 0.9, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } }
+        tier && !fancy && { shadowColor: tier.glow, shadowOpacity: 0.9, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } }
       ]}
     >
+      {fancy && tier && (
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute", top: -halo, left: -halo, right: -halo, bottom: -halo,
+            borderRadius: (size + halo * 2) / 2, backgroundColor: tier.glow,
+            opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.42] })
+          }}
+        />
+      )}
       {rings.map((c, i) => (
         <View
           key={i}
@@ -50,6 +80,17 @@ export const AvatarFrame: React.FC<Props> = ({ size, uri, tier, initial }) => {
           <Icon name="person" size={photo * 0.55} color={colors.textMuted} />
         )}
       </View>
+      {fancy && tier && (
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, transform: [{ rotate }] }}
+        >
+          <View style={[styles.spark, { width: spark, height: spark, borderRadius: spark / 2, left: size / 2 - spark / 2, top: RING_W / 2 - spark / 2 + 1, backgroundColor: "#ffffff", shadowColor: tier.glow }]} />
+          {tier.id === "platinum" && (
+            <View style={[styles.spark, { width: spark, height: spark, borderRadius: spark / 2, left: size / 2 - spark / 2, bottom: RING_W / 2 - spark / 2 + 1, backgroundColor: "#c4b5fd", shadowColor: tier.glow }]} />
+          )}
+        </Animated.View>
+      )}
       {tier?.gem && (
         <View style={[styles.gem, { width: gem, height: gem, borderRadius: gem / 2, borderColor: tier.rings[0] }]}>
           <Icon name="mci:diamond-stone" size={gem * 0.65} color={tier.glow} />
@@ -65,6 +106,7 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center"
   },
   initial: { color: colors.accent, fontWeight: "800" },
+  spark: { position: "absolute", shadowOpacity: 1, shadowRadius: 6, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
   gem: {
     position: "absolute", right: -2, bottom: -2, backgroundColor: colors.bg,
     borderWidth: 1.5, alignItems: "center", justifyContent: "center"

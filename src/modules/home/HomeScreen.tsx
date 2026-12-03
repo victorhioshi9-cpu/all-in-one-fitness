@@ -26,6 +26,8 @@ import { Icon, type IconName } from "@/components/Icon";
 import { AvatarButton } from "@/modules/avatar/AvatarButton";
 import { useAvatarStore } from "@/modules/avatar/avatarStore";
 import { consistencyDays } from "@/modules/avatar/frames";
+import { unlockedTitleIds } from "@/modules/avatar/titles";
+import { FrameUnlockModal } from "@/modules/avatar/FrameUnlockModal";
 
 const DAY_NAMES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
 const STEP_GOAL = 10000;
@@ -67,10 +69,12 @@ export const HomeScreen: React.FC = () => {
   const streak = statsBundle?.streak.current ?? 0;
   const { fresh, dismissFresh } = useAchievements(statsBundle);
   // Días de constancia -> marco de la foto de perfil
-  const setTenure = useAvatarStore((s) => s.setTenure);
+  const syncProgress = useAvatarStore((s) => s.syncProgress);
   useEffect(() => {
-    if (statsBundle) setTenure(consistencyDays(statsBundle.snapshot.trainingDays, statsBundle.today));
-  }, [statsBundle, setTenure]);
+    if (!statsBundle) return;
+    const days = consistencyDays(statsBundle.snapshot.trainingDays, statsBundle.today);
+    syncProgress(days, unlockedTitleIds(statsBundle.snapshot, days));
+  }, [statsBundle, syncProgress]);
 
   const trainingProfile = useTrainingProfile();
   const todayRoutine: Routine | undefined = React.useMemo(
@@ -123,6 +127,8 @@ export const HomeScreen: React.FC = () => {
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} tintColor={colors.accent} />}
     >
+      <FrameUnlockModal />
+
       {/* Cabecera */}
       <View style={styles.headerRow}>
         <View style={{ flex: 1 }}>
