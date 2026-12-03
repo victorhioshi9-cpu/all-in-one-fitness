@@ -1,32 +1,51 @@
-/** avatarStore.ts - Foto de perfil, constancia, marco elegido, títulos y celebración de marcos (persistido). */
+/**
+ * avatarStore.ts - Foto de perfil, constancia, marco, títulos, XP/nivel, retos semanales y
+ * cola de celebraciones (todo persistido en AsyncStorage).
+ */
 import { create } from "zustand";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system";
+import type { Snapshot } from "@/modules/stats/achievements";
+import { weekStart } from "@/modules/stats/days";
 import { tierForDays, tierById, type FrameId, type FrameTier } from "./frames";
-import { bestTitle, titleById, type TitleDef } from "./titles";
+import { bestTitle, titleById, unlockedTitleIds, type TitleDef } from "./titles";
+import { consistencyDays } from "./frames";
+import { derivedXp, levelInfo, type LevelInfo } from "./xp";
+import { evaluateChallenges, PERFECT_WEEK_XP } from "./challenges";
 
 const KEY = "aio_avatar_v1";
+
+export type CelebrationEvent =
+  | { type: "frame"; frame: FrameId }
+  | { type: "level"; level: number }
+  | { type: "challenge"; label: string; xp: number };
 
 interface Persisted {
   photoUri: string | null;
   tenureDays: number;
   selectedFrame: FrameId | "auto";
-  /** Títulos desbloqueados (no se pierden si baja la constancia). */
   titleIds: string[];
   selectedTitle: string | "auto";
   /** minDays del marco más alto ya celebrado. */
   celebratedDays: number;
+  /** XP total (base + retos). */
+  xp: number;
+  /** XP ganado en retos semanales (se suma al XP base). */
+  bonusXp: number;
+  /** Retos ya cobrados: "lunes:idReto" y "lunes:perfect". */
+  claimed: Record<string, number>;
+  /** Nivel más alto ya celebrado (0 = nunca sincronizado). */
+  celebratedLevel: number;
 }
 
 interface AvatarState extends Persisted {
   loaded: boolean;
-  /** Marco recién desbloqueado pendiente de mostrar en la celebración. */
-  pendingFrame: FrameId | null;
+  queue: CelebrationEvent[];
   load: () => Promise<void>;
   setPhotoFromUri: (srcUri: string) => Promise<void>;
   removePhoto: () => Promise<void>;
-  /** Actualiza constancia y títulos; dispara la celebración si hay marco nuevo. */
-  syncProgress: (tenureDays: number, unlockedTitles: string[]) => void;
+  /** Recalcula constancia, títulos, XP, nivel y retos desde las estadísticas; encola celebraciones. */
+  syncFromStats: (snapshot: Snapshot, today: string) => void;
   dismissCelebration: () => void;
   selectFrame: (f: FrameId | "auto") => void;
   selectTitle: (id: string | "auto") => void;
@@ -35,14 +54,16 @@ interface AvatarState extends Persisted {
 const save = (s: Persisted) => {
   AsyncStorage.setItem(KEY, JSON.stringify({
     photoUri: s.photoUri, tenureDays: s.tenureDays, selectedFrame: s.selectedFrame,
-    titleIds: s.titleIds, selectedTitle: s.selectedTitle, celebratedDays: s.celebratedDays
+    titleIds: s.titleIds, selectedTitle: s.selectedTitle, celebratedDays: s.celebratedDays,
+    xp: s.xp, bonusXp: s.bonusXp, claimed: s.claimed, celebratedLevel: s.celebratedLevel
   })).catch(() => {});
 };
 
 export const useAvatarStore = create<AvatarState>((set, get) => ({
   photoUri: null, tenureDays: 0, selectedFrame: "auto",
   titleIds: ["recluta"], selectedTitle: "auto", celebratedDays: 0,
-  loaded: false, pendingFrame: null,
+  xp: 0, bonusXp: 0, claimed: {}, celebratedLevel: 0,
+  loaded: false, queue: [],
 
   load: async () => {
     try {
@@ -55,7 +76,11 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
           selectedFrame: p.selectedFrame ?? "auto",
           titleIds: p.titleIds?.length ? p.titleIds : ["recluta"],
           selectedTitle: p.selectedTitle ?? "auto",
-          celebratedDays: p.celebratedDays ?? 0
+          celebratedDays: p.celebratedDays ?? 0,
+          xp: p.xp ?? 0,
+          bonusXp: p.bonusXp ?? 0,
+          claimed: p.claimed ?? {},
+          celebratedLevel: p.celebratedLevel ?? 0
         });
       }
     } catch { /* ignorar */ }
@@ -78,21 +103,66 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
     save(get());
   },
 
-  syncProgress: (tenureDays, unlockedTitles) => {
+  syncFromStats: (snapshot, today) => {
     const st = get();
-    const merged = Array.from(new Set([...st.titleIds, ...unlockedTitles]));
-    const tier = tierForDays(tenureDays);
-    const celebrate = !!tier && tier.minDays > st.celebratedDays && st.loaded;
-    const titlesChanged = merged.length !== st.titleIds.length;
-    if (tenureDays === st.tenureDays && !titlesChanged && !celebrate) return;
-    set({ tenureDays, titleIds: merged, pendingFrame: celebrate ? tier!.id : st.pendingFrame });
+    if (!st.loaded) return;
+
+    const tenure = consistencyDays(snapshot.trainingDays, today);
+    const wk = weekStart(today);
+    const events: CelebrationEvent[] = [];
+
+    // --- Retos de la semana: se cobran solos una vez ---
+    const results = evaluateChallenges(snapshot, today);
+    const claimed = { ...st.claimed };
+    let bonus = st.bonusXp;
+    for (const r of results) {
+      const k = `${wk}:${r.def.id}`;
+      if (r.done && claimed[k] === undefined) {
+        claimed[k] = r.def.xp; bonus += r.def.xp;
+        events.push({ type: "challenge", label: r.def.title, xp: r.def.xp });
+      }
+    }
+    const pk = `${wk}:perfect`;
+    if (results.every((r) => r.done) && claimed[pk] === undefined) {
+      claimed[pk] = PERFECT_WEEK_XP; bonus += PERFECT_WEEK_XP;
+      events.push({ type: "challenge", label: "¡Semana perfecta!", xp: PERFECT_WEEK_XP });
+    }
+    const perfectWeeks = Object.keys(claimed).filter((k) => k.endsWith(":perfect")).length;
+
+    // --- Títulos, XP y nivel ---
+    const titleIds = Array.from(new Set([...st.titleIds, ...unlockedTitleIds(snapshot, tenure, { perfectWeeks })]));
+    const xp = derivedXp(snapshot) + bonus;
+    const level = levelInfo(xp).level;
+
+    // --- Celebraciones (marco, nivel) ---
+    let queue = [...st.queue];
+    const tier = tierForDays(tenure);
+    if (tier && tier.minDays > st.celebratedDays && !queue.some((e) => e.type === "frame")) {
+      queue.push({ type: "frame", frame: tier.id });
+    }
+    let celebratedLevel = st.celebratedLevel;
+    if (celebratedLevel === 0) {
+      celebratedLevel = level; // primera vez: se guarda el nivel sin celebrar
+    } else if (level > celebratedLevel) {
+      queue = queue.filter((e) => e.type !== "level");
+      queue.push({ type: "level", level });
+    }
+    queue = [...queue, ...events];
+
+    set({ tenureDays: tenure, titleIds, xp, bonusXp: bonus, claimed, celebratedLevel, queue });
     save(get());
   },
 
   dismissCelebration: () => {
-    const pending = get().pendingFrame;
-    const t = pending ? tierById(pending) : null;
-    set({ pendingFrame: null, celebratedDays: t ? Math.max(get().celebratedDays, t.minDays) : get().celebratedDays });
+    const [first, ...rest] = get().queue;
+    const patch: Partial<Persisted> = {};
+    if (first?.type === "frame") {
+      const t = tierById(first.frame);
+      if (t) patch.celebratedDays = Math.max(get().celebratedDays, t.minDays);
+    } else if (first?.type === "level") {
+      patch.celebratedLevel = Math.max(get().celebratedLevel, first.level);
+    }
+    set({ ...patch, queue: rest } as any);
     save(get());
   },
 
@@ -122,4 +192,9 @@ export function useActiveTitle(): TitleDef {
     if (t) return t;
   }
   return bestTitle(ids);
+}
+
+export function useLevel(): LevelInfo & { xp: number } {
+  const xp = useAvatarStore((s) => s.xp);
+  return { ...levelInfo(xp), xp };
 }

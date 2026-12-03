@@ -6,24 +6,23 @@ import { useSettingsStore } from "@/store/settingsStore";
 import { useStats } from "@/modules/stats/useStats";
 import { Icon } from "@/components/Icon";
 import { AvatarFrame } from "./AvatarFrame";
-import { useAvatarStore, useActiveFrame, useActiveTitle } from "./avatarStore";
-import { FRAME_TIERS, consistencyDays, nextTier } from "./frames";
-import { TITLES, unlockedTitleIds } from "./titles";
+import { useAvatarStore, useActiveFrame, useActiveTitle, useLevel } from "./avatarStore";
+import { FRAME_TIERS, nextTier } from "./frames";
+import { TITLES } from "./titles";
 import { pickFromGallery, pickFromCamera, type PickResult } from "./pickPhoto";
 
 export const ProfileHeaderCard: React.FC = () => {
   const name = useSettingsStore((s) => s.displayName);
   const { photoUri, tenureDays, selectedFrame, titleIds, selectedTitle,
-    setPhotoFromUri, removePhoto, syncProgress, selectFrame, selectTitle } = useAvatarStore();
+    setPhotoFromUri, removePhoto, syncFromStats, selectFrame, selectTitle, loaded } = useAvatarStore();
+  const lv = useLevel();
   const active = useActiveFrame();
   const title = useActiveTitle();
   const { bundle } = useStats();
 
   useEffect(() => {
-    if (!bundle) return;
-    const days = consistencyDays(bundle.snapshot.trainingDays, bundle.today);
-    syncProgress(days, unlockedTitleIds(bundle.snapshot, days));
-  }, [bundle, syncProgress]);
+    if (bundle && loaded) syncFromStats(bundle.snapshot, bundle.today);
+  }, [bundle, loaded, syncFromStats]);
 
   const handle = async (r: PickResult) => {
     if (!r) return;
@@ -49,12 +48,14 @@ export const ProfileHeaderCard: React.FC = () => {
     <View style={styles.card}>
       <View style={styles.top}>
         <Pressable onPress={changePhoto} accessibilityLabel="Cambiar foto de perfil">
-          <AvatarFrame size={92} uri={photoUri} tier={active} initial={name ? name.trim().charAt(0).toUpperCase() : undefined} />
+          <AvatarFrame size={92} level={lv.level} uri={photoUri} tier={active} initial={name ? name.trim().charAt(0).toUpperCase() : undefined} />
           <View style={styles.cam}><Icon name="mci:camera" size={14} color={colors.onAccent} /></View>
         </Pressable>
         <View style={{ flex: 1 }}>
           <Text style={styles.name} numberOfLines={1}>{name || "Tu perfil"}</Text>
           <Text style={styles.title} numberOfLines={1}>{title.label}</Text>
+          <Text style={styles.lvlLine}>Nivel {lv.level} · {lv.xp.toLocaleString("es-PE")} XP</Text>
+          <View style={styles.barBg}><View style={[styles.barFill, { width: `${lv.pct * 100}%`, backgroundColor: colors.ember }]} /></View>
           <Text style={styles.sub}>
             {active ? `Marco ${active.label}` : "Sin marco todavía"} · {tenureDays} {tenureDays === 1 ? "día" : "días"} de constancia
           </Text>
@@ -125,11 +126,12 @@ const styles = StyleSheet.create({
   },
   top: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
   cam: {
-    position: "absolute", left: 0, bottom: 0, width: 26, height: 26, borderRadius: 13,
+    position: "absolute", right: 0, top: 0, width: 26, height: 26, borderRadius: 13,
     backgroundColor: colors.accent, alignItems: "center", justifyContent: "center"
   },
   name: { color: colors.bright, fontSize: 20, fontWeight: "800" },
   title: { color: colors.accent, fontSize: 13, fontWeight: "800", marginTop: 1 },
+  lvlLine: { color: colors.bright, fontSize: 12, fontWeight: "700", marginTop: 4 },
   sub: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
   barBg: { height: 6, borderRadius: 3, backgroundColor: colors.dim, marginTop: spacing.sm, overflow: "hidden" },
   barFill: { height: 6, backgroundColor: colors.accent },

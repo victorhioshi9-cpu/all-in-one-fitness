@@ -14,9 +14,11 @@ interface Props {
   initial?: string;
   /** false = sin animación (miniaturas). */
   animate?: boolean;
+  /** Nivel: se muestra como insignia (solo en tamaños grandes). */
+  level?: number;
 }
 
-export const AvatarFrame: React.FC<Props> = ({ size, uri, tier, initial, animate = true }) => {
+export const AvatarFrame: React.FC<Props> = ({ size, uri, tier, initial, animate = true, level }) => {
   const rings = tier?.rings ?? [];
   const pad = rings.length ? rings.length * RING_W + 2 : 2;
   const photo = size - pad * 2;
@@ -91,6 +93,11 @@ export const AvatarFrame: React.FC<Props> = ({ size, uri, tier, initial, animate
           )}
         </Animated.View>
       )}
+      {level !== undefined && size >= 70 && (
+        <View style={[styles.lvl, { minWidth: gem, height: gem, borderRadius: gem / 2 }]}>
+          <Text style={[styles.lvlText, { fontSize: gem * 0.55 }]}>{level}</Text>
+        </View>
+      )}
       {tier?.gem && (
         <View style={[styles.gem, { width: gem, height: gem, borderRadius: gem / 2, borderColor: tier.rings[0] }]}>
           <Icon name="mci:diamond-stone" size={gem * 0.65} color={tier.glow} />
@@ -107,6 +114,11 @@ const styles = StyleSheet.create({
   },
   initial: { color: colors.accent, fontWeight: "800" },
   spark: { position: "absolute", shadowOpacity: 1, shadowRadius: 6, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
+  lvl: {
+    position: "absolute", left: -2, bottom: -2, backgroundColor: colors.accent, paddingHorizontal: 4,
+    borderWidth: 1.5, borderColor: colors.bg, alignItems: "center", justifyContent: "center"
+  },
+  lvlText: { color: colors.onAccent, fontWeight: "900" },
   gem: {
     position: "absolute", right: -2, bottom: -2, backgroundColor: colors.bg,
     borderWidth: 1.5, alignItems: "center", justifyContent: "center"
