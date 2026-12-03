@@ -45,7 +45,7 @@ interface AvatarState extends Persisted {
   setPhotoFromUri: (srcUri: string) => Promise<void>;
   removePhoto: () => Promise<void>;
   /** Recalcula constancia, títulos, XP, nivel y retos desde las estadísticas; encola celebraciones. */
-  syncFromStats: (snapshot: Snapshot, today: string) => void;
+  syncFromStats: (snapshot: Snapshot, today: string, healthLoaded?: boolean) => void;
   dismissCelebration: () => void;
   selectFrame: (f: FrameId | "auto") => void;
   selectTitle: (id: string | "auto") => void;
@@ -103,7 +103,7 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
     save(get());
   },
 
-  syncFromStats: (snapshot, today) => {
+  syncFromStats: (snapshot, today, healthLoaded = true) => {
     const st = get();
     if (!st.loaded) return;
 
@@ -123,7 +123,8 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
       }
     }
     const pk = `${wk}:perfect`;
-    if (results.every((r) => r.done) && claimed[pk] === undefined) {
+    // La semana perfecta espera a que Health Connect termine de cargar (puede añadir retos de pasos/sueño).
+    if (healthLoaded && results.every((r) => r.done) && claimed[pk] === undefined) {
       claimed[pk] = PERFECT_WEEK_XP; bonus += PERFECT_WEEK_XP;
       events.push({ type: "challenge", label: "¡Semana perfecta!", xp: PERFECT_WEEK_XP });
     }

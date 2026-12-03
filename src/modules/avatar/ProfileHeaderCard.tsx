@@ -21,7 +21,7 @@ export const ProfileHeaderCard: React.FC = () => {
   const { bundle } = useStats();
 
   useEffect(() => {
-    if (bundle && loaded) syncFromStats(bundle.snapshot, bundle.today);
+    if (bundle && loaded) syncFromStats(bundle.snapshot, bundle.today, bundle.healthLoaded);
   }, [bundle, loaded, syncFromStats]);
 
   const handle = async (r: PickResult) => {

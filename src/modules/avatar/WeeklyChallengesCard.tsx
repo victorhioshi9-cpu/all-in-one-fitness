@@ -5,13 +5,14 @@ import { colors, radius, spacing } from "@/theme/colors";
 import { Icon } from "@/components/Icon";
 import type { Snapshot } from "@/modules/stats/achievements";
 import { useLevel } from "./avatarStore";
-import { evaluateChallenges, weekDaysLeft, PERFECT_WEEK_XP } from "./challenges";
+import { evaluateChallenges, weekDaysLeft, hasStepsData, hasSleepData, PERFECT_WEEK_XP } from "./challenges";
 
 export const WeeklyChallengesCard: React.FC<{ snapshot?: Snapshot; today?: string }> = ({ snapshot, today }) => {
   const lv = useLevel();
   const results = snapshot && today ? evaluateChallenges(snapshot, today) : [];
   const left = today ? weekDaysLeft(today) : null;
   const doneCount = results.filter((r) => r.done).length;
+  const noHealth = !!snapshot && !hasStepsData(snapshot) && !hasSleepData(snapshot);
 
   return (
     <View style={styles.card}>
@@ -45,6 +46,10 @@ export const WeeklyChallengesCard: React.FC<{ snapshot?: Snapshot; today?: strin
         </View>
       ))}
 
+      {noHealth && (
+        <Text style={styles.note}>Con Health Connect conectado se añaden retos de pasos y sueño.</Text>
+      )}
+
       {results.length > 0 && (
         <Text style={styles.perfect}>
           {doneCount === results.length
@@ -76,5 +81,6 @@ const styles = StyleSheet.create({
   itemTitle: { color: colors.bright, fontWeight: "700", fontSize: 14 },
   itemXp: { color: colors.accent, fontWeight: "800", fontSize: 12 },
   itemDesc: { color: colors.textMuted, fontSize: 11, marginTop: 3 },
+  note: { color: colors.textDim, fontSize: 11, marginTop: spacing.sm, textAlign: "center" },
   perfect: { color: colors.accent, fontSize: 12, fontWeight: "700", marginTop: spacing.md, textAlign: "center" }
 });
