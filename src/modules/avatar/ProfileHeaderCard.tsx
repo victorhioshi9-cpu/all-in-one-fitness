@@ -1,5 +1,5 @@
 /** ProfileHeaderCard.tsx - Parte superior del menú "Más": foto, marco actual, progreso y selector de marcos. */
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { View, Text, Pressable, Alert, StyleSheet } from "react-native";
 import { colors, radius, spacing } from "@/theme/colors";
 import { useSettingsStore } from "@/store/settingsStore";
@@ -9,19 +9,25 @@ import { AvatarFrame } from "./AvatarFrame";
 import { useAvatarStore, useActiveFrame, useActiveTitle, useLevel } from "./avatarStore";
 import { FRAME_TIERS, nextTier } from "./frames";
 import { TITLES } from "./titles";
+import { EVENT_FRAMES, evaluateEvents } from "./events";
+import { ShareProfileModal } from "./ShareProfileModal";
 import { pickFromGallery, pickFromCamera, type PickResult } from "./pickPhoto";
 
 export const ProfileHeaderCard: React.FC = () => {
   const name = useSettingsStore((s) => s.displayName);
-  const { photoUri, tenureDays, selectedFrame, titleIds, selectedTitle,
+  const { photoUri, tenureDays, selectedFrame, titleIds, selectedTitle, eventFrames,
     setPhotoFromUri, removePhoto, syncFromStats, selectFrame, selectTitle, loaded } = useAvatarStore();
   const lv = useLevel();
   const active = useActiveFrame();
   const title = useActiveTitle();
   const { bundle } = useStats();
+  const [shareOpen, setShareOpen] = useState(false);
+  const events = bundle ? evaluateEvents(bundle.snapshot, bundle.today) : [];
 
   useEffect(() => {
-    if (bundle && loaded) syncFromStats(bundle.snapshot, bundle.today, bundle.healthLoaded);
+    if (!bundle || !loaded || typeof syncFromStats !== "function") return;
+    try { syncFromStats(bundle.snapshot, bundle.today, bundle.healthLoaded); }
+    catch (e) { console.warn("[avatar] sync falló:", e); }
   }, [bundle, loaded, syncFromStats]);
 
   const handle = async (r: PickResult) => {
@@ -90,10 +96,29 @@ export const ProfileHeaderCard: React.FC = () => {
             </Pressable>
           );
         })}
+        {EVENT_FRAMES.filter((e) => eventFrames.includes(e.id)).map((e) => (
+          <Pressable key={e.id} style={styles.slot} onPress={() => selectFrame(e.id)}>
+            <AvatarFrame size={44} animate={false} uri={photoUri} tier={e} initial={name ? name.trim().charAt(0).toUpperCase() : undefined} />
+            <Text style={[styles.slotText, selectedFrame === e.id && styles.slotTextOn]} numberOfLines={1}>{e.label}</Text>
+          </Pressable>
+        ))}
       </View>
       <Pressable onPress={() => selectFrame("auto")}>
         <Text style={styles.auto}>{selectedFrame === "auto" ? "✓ Automático (el más alto)" : "Usar automático (el más alto)"}</Text>
       </Pressable>
+
+      <Text style={styles.sectionLabel}>MARCOS ESPECIALES</Text>
+      {events.filter((r) => r.done || r.active || r.def.kind === "milestone").map((r) => (
+        <View key={r.def.id} style={styles.evRow}>
+          <AvatarFrame size={36} animate={false} uri={photoUri} tier={r.def} initial={name ? name.trim().charAt(0).toUpperCase() : undefined} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.evName}>{r.def.label}{r.done ? "  ✓" : ""}</Text>
+            <Text style={styles.evDesc}>
+              {r.done ? "Conseguido: es tuyo para siempre" : `${r.def.desc} · ${Math.min(r.count, r.def.goal)}/${r.def.goal}${r.daysLeft !== null ? ` · quedan ${r.daysLeft} d` : ""}`}
+            </Text>
+          </View>
+        </View>
+      ))}
 
       <Text style={styles.sectionLabel}>MIS TÍTULOS</Text>
       <View style={styles.chips}>
@@ -114,6 +139,11 @@ export const ProfileHeaderCard: React.FC = () => {
       <Pressable onPress={() => selectTitle("auto")}>
         <Text style={styles.auto}>{selectedTitle === "auto" ? "✓ Título automático (el más alto)" : "Usar título automático (el más alto)"}</Text>
       </Pressable>
+      <Pressable style={[styles.shareBtn, !bundle && { opacity: 0.5 }]} disabled={!bundle} onPress={() => setShareOpen(true)}>
+        <Icon name="mci:share-variant" size={16} color={colors.onAccent} />
+        <Text style={styles.shareText}>Compartir mi perfil</Text>
+      </Pressable>
+      <ShareProfileModal visible={shareOpen} onClose={() => setShareOpen(false)} snapshot={bundle?.snapshot} />
       <Text style={styles.rule}>Constancia = días entrenando sin parar más de 7 días seguidos.</Text>
     </View>
   );
@@ -137,7 +167,7 @@ const styles = StyleSheet.create({
   barFill: { height: 6, backgroundColor: colors.accent },
   hint: { color: colors.accent, fontSize: 12, fontWeight: "700", marginTop: 4 },
   sectionLabel: { color: colors.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1, marginTop: spacing.lg, marginBottom: spacing.sm },
-  row: { flexDirection: "row", justifyContent: "space-between" },
+  row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   slot: { alignItems: "center", width: 52 },
   slotText: { color: colors.textMuted, fontSize: 10, marginTop: 4, fontWeight: "600" },
   slotTextOn: { color: colors.accent, fontWeight: "800" },
@@ -147,5 +177,13 @@ const styles = StyleSheet.create({
   chipOn: { borderColor: colors.accent, backgroundColor: colors.accentDim },
   chipText: { color: colors.textMuted, fontSize: 12, fontWeight: "600" },
   chipTextOn: { color: colors.accent, fontWeight: "800" },
+  evRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: 6 },
+  evName: { color: colors.bright, fontSize: 13, fontWeight: "800" },
+  evDesc: { color: colors.textMuted, fontSize: 11, marginTop: 1 },
+  shareBtn: {
+    flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: colors.accent,
+    borderRadius: radius.xl, paddingVertical: 11, marginTop: spacing.lg
+  },
+  shareText: { color: colors.onAccent, fontWeight: "800", fontSize: 14 },
   rule: { color: colors.textDim, fontSize: 11, marginTop: 4 }
 });

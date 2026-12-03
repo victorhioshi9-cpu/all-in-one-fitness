@@ -7,7 +7,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as FileSystem from "expo-file-system";
 import type { Snapshot } from "@/modules/stats/achievements";
 import { weekStart } from "@/modules/stats/days";
-import { tierForDays, tierById, type FrameId, type FrameTier } from "./frames";
+import { tierForDays, tierById, type FrameId, type FrameLook } from "./frames";
+import { evaluateEvents, eventById } from "./events";
 import { bestTitle, titleById, unlockedTitleIds, type TitleDef } from "./titles";
 import { consistencyDays } from "./frames";
 import { derivedXp, levelInfo, type LevelInfo } from "./xp";
@@ -17,13 +18,17 @@ const KEY = "aio_avatar_v1";
 
 export type CelebrationEvent =
   | { type: "frame"; frame: FrameId }
+  | { type: "event"; id: string }
   | { type: "level"; level: number }
   | { type: "challenge"; label: string; xp: number };
 
 interface Persisted {
   photoUri: string | null;
   tenureDays: number;
-  selectedFrame: FrameId | "auto";
+  /** "auto", "none", un marco por constancia o un marco de evento. */
+  selectedFrame: FrameId | "auto" | string;
+  /** Marcos de evento ya conseguidos (para siempre). */
+  eventFrames: string[];
   titleIds: string[];
   selectedTitle: string | "auto";
   /** minDays del marco más alto ya celebrado. */
@@ -47,63 +52,22 @@ interface AvatarState extends Persisted {
   /** Recalcula constancia, títulos, XP, nivel y retos desde las estadísticas; encola celebraciones. */
   syncFromStats: (snapshot: Snapshot, today: string, healthLoaded?: boolean) => void;
   dismissCelebration: () => void;
-  selectFrame: (f: FrameId | "auto") => void;
+  selectFrame: (f: string) => void;
   selectTitle: (id: string | "auto") => void;
 }
 
 const save = (s: Persisted) => {
   AsyncStorage.setItem(KEY, JSON.stringify({
-    photoUri: s.photoUri, tenureDays: s.tenureDays, selectedFrame: s.selectedFrame,
+    photoUri: s.photoUri, tenureDays: s.tenureDays, selectedFrame: s.selectedFrame, eventFrames: s.eventFrames,
     titleIds: s.titleIds, selectedTitle: s.selectedTitle, celebratedDays: s.celebratedDays,
     xp: s.xp, bonusXp: s.bonusXp, claimed: s.claimed, celebratedLevel: s.celebratedLevel
   })).catch(() => {});
 };
 
-export const useAvatarStore = create<AvatarState>((set, get) => ({
-  photoUri: null, tenureDays: 0, selectedFrame: "auto",
-  titleIds: ["recluta"], selectedTitle: "auto", celebratedDays: 0,
-  xp: 0, bonusXp: 0, claimed: {}, celebratedLevel: 0,
-  loaded: false, queue: [],
 
-  load: async () => {
-    try {
-      const raw = await AsyncStorage.getItem(KEY);
-      if (raw) {
-        const p = JSON.parse(raw) as Partial<Persisted>;
-        set({
-          photoUri: p.photoUri ?? null,
-          tenureDays: p.tenureDays ?? 0,
-          selectedFrame: p.selectedFrame ?? "auto",
-          titleIds: p.titleIds?.length ? p.titleIds : ["recluta"],
-          selectedTitle: p.selectedTitle ?? "auto",
-          celebratedDays: p.celebratedDays ?? 0,
-          xp: p.xp ?? 0,
-          bonusXp: p.bonusXp ?? 0,
-          claimed: p.claimed ?? {},
-          celebratedLevel: p.celebratedLevel ?? 0
-        });
-      }
-    } catch { /* ignorar */ }
-    set({ loaded: true });
-  },
+type SetFn = (p: Partial<AvatarState>) => void;
 
-  setPhotoFromUri: async (srcUri) => {
-    const old = get().photoUri;
-    const dest = `${FileSystem.documentDirectory}avatar_${Date.now()}.jpg`;
-    await FileSystem.copyAsync({ from: srcUri, to: dest });
-    if (old) FileSystem.deleteAsync(old, { idempotent: true }).catch(() => {});
-    set({ photoUri: dest });
-    save(get());
-  },
-
-  removePhoto: async () => {
-    const old = get().photoUri;
-    if (old) await FileSystem.deleteAsync(old, { idempotent: true }).catch(() => {});
-    set({ photoUri: null });
-    save(get());
-  },
-
-  syncFromStats: (snapshot, today, healthLoaded = true) => {
+function runSync(set: SetFn, get: () => AvatarState, snapshot: Snapshot, today: string, healthLoaded: boolean) {
     const st = get();
     if (!st.loaded) return;
 
@@ -148,10 +112,69 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
       queue = queue.filter((e) => e.type !== "level");
       queue.push({ type: "level", level });
     }
+    // Marcos de evento nuevos (se conservan para siempre)
+    const eventFrames = [...st.eventFrames];
+    for (const r of evaluateEvents(snapshot, today)) {
+      if (r.done && !eventFrames.includes(r.def.id)) {
+        eventFrames.push(r.def.id);
+        queue.push({ type: "event", id: r.def.id });
+      }
+    }
     queue = [...queue, ...events];
 
-    set({ tenureDays: tenure, titleIds, xp, bonusXp: bonus, claimed, celebratedLevel, queue });
+    set({ tenureDays: tenure, eventFrames, titleIds, xp, bonusXp: bonus, claimed, celebratedLevel, queue });
     save(get());
+}
+
+export const useAvatarStore = create<AvatarState>((set, get) => ({
+  photoUri: null, tenureDays: 0, selectedFrame: "auto", eventFrames: [],
+  titleIds: ["recluta"], selectedTitle: "auto", celebratedDays: 0,
+  xp: 0, bonusXp: 0, claimed: {}, celebratedLevel: 0,
+  loaded: false, queue: [],
+
+  load: async () => {
+    try {
+      const raw = await AsyncStorage.getItem(KEY);
+      if (raw) {
+        const p = JSON.parse(raw) as Partial<Persisted>;
+        set({
+          photoUri: p.photoUri ?? null,
+          tenureDays: p.tenureDays ?? 0,
+          selectedFrame: p.selectedFrame ?? "auto",
+          eventFrames: p.eventFrames ?? [],
+          titleIds: p.titleIds?.length ? p.titleIds : ["recluta"],
+          selectedTitle: p.selectedTitle ?? "auto",
+          celebratedDays: p.celebratedDays ?? 0,
+          xp: p.xp ?? 0,
+          bonusXp: p.bonusXp ?? 0,
+          claimed: p.claimed ?? {},
+          celebratedLevel: p.celebratedLevel ?? 0
+        });
+      }
+    } catch { /* ignorar */ }
+    set({ loaded: true });
+  },
+
+  setPhotoFromUri: async (srcUri) => {
+    const old = get().photoUri;
+    const dest = `${FileSystem.documentDirectory}avatar_${Date.now()}.jpg`;
+    await FileSystem.copyAsync({ from: srcUri, to: dest });
+    if (old) FileSystem.deleteAsync(old, { idempotent: true }).catch(() => {});
+    set({ photoUri: dest });
+    save(get());
+  },
+
+  removePhoto: async () => {
+    const old = get().photoUri;
+    if (old) await FileSystem.deleteAsync(old, { idempotent: true }).catch(() => {});
+    set({ photoUri: null });
+    save(get());
+  },
+
+  syncFromStats: (snapshot, today, healthLoaded = true) => {
+    // El perfil/XP nunca debe tumbar la app: cualquier fallo se registra en el panel 🐞 y se ignora.
+    try { runSync(set, get, snapshot, today, healthLoaded); }
+    catch (e) { console.warn("[avatar] syncFromStats falló:", e); }
   },
 
   dismissCelebration: () => {
@@ -171,15 +194,18 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
   selectTitle: (id) => { set({ selectedTitle: id }); save(get()); }
 }));
 
-/** Marco que se muestra: el elegido si está desbloqueado; si no, el más alto ("auto"). */
-export function useActiveFrame(): FrameTier | null {
+/** Marco que se muestra: el elegido si está desbloqueado; si no, el más alto por constancia ("auto"). */
+export function useActiveFrame(): FrameLook | null {
   const days = useAvatarStore((s) => s.tenureDays);
   const sel = useAvatarStore((s) => s.selectedFrame);
+  const events = useAvatarStore((s) => s.eventFrames);
   const best = tierForDays(days);
   if (sel === "none") return null;
   if (sel !== "auto") {
-    const t = tierById(sel);
+    const t = tierById(sel as FrameId);
     if (t && days >= t.minDays) return t;
+    const e = eventById(sel);
+    if (e && events.includes(e.id)) return e;
   }
   return best;
 }

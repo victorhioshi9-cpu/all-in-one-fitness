@@ -14,16 +14,24 @@ import { addDays, dayDiff } from "@/modules/stats/days";
 
 export type FrameId = "none" | "bronze" | "silver" | "gold" | "diamond" | "platinum";
 
-export interface FrameTier {
-  id: Exclude<FrameId, "none">;
+/** Aspecto de un marco (lo usan los marcos por constancia y los de evento). */
+export interface FrameLook {
+  id: string;
   label: string;
-  minDays: number;
   /** Anillos de afuera hacia adentro. */
   rings: string[];
   glow: string;
+  /** Insignia en la esquina (gema u otro icono). */
   gem: boolean;
+  /** Icono MDI de la insignia (por defecto una gema). */
+  badge?: string;
   /** Brillo giratorio + halo pulsante. */
   animated: boolean;
+}
+
+export interface FrameTier extends FrameLook {
+  id: Exclude<FrameId, "none">;
+  minDays: number;
 }
 
 export const MAX_GAP_DAYS = 7;

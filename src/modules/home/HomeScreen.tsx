@@ -25,9 +25,8 @@ import { useStats, useAchievements } from "@/modules/stats/useStats";
 import { Icon, type IconName } from "@/components/Icon";
 import { AvatarButton } from "@/modules/avatar/AvatarButton";
 import { useAvatarStore } from "@/modules/avatar/avatarStore";
-import { consistencyDays } from "@/modules/avatar/frames";
-import { unlockedTitleIds } from "@/modules/avatar/titles";
-import { FrameUnlockModal } from "@/modules/avatar/FrameUnlockModal";
+import { CelebrationModal } from "@/modules/avatar/CelebrationModal";
+import { WeeklyChallengesCard } from "@/modules/avatar/WeeklyChallengesCard";
 
 const DAY_NAMES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
 const STEP_GOAL = 10000;
@@ -69,12 +68,17 @@ export const HomeScreen: React.FC = () => {
   const streak = statsBundle?.streak.current ?? 0;
   const { fresh, dismissFresh } = useAchievements(statsBundle);
   // Días de constancia -> marco de la foto de perfil
-  const syncProgress = useAvatarStore((s) => s.syncProgress);
+  const syncFromStats = useAvatarStore((s) => s.syncFromStats);
+  const avatarLoaded = useAvatarStore((s) => s.loaded);
   useEffect(() => {
-    if (!statsBundle) return;
-    const days = consistencyDays(statsBundle.snapshot.trainingDays, statsBundle.today);
-    syncProgress(days, unlockedTitleIds(statsBundle.snapshot, days));
-  }, [statsBundle, syncProgress]);
+    if (!statsBundle || !avatarLoaded) return;
+    if (typeof syncFromStats !== "function") {
+      console.warn("[avatar] avatarStore.ts desactualizado: falta syncFromStats (copia todos los archivos del zip)");
+      return;
+    }
+    try { syncFromStats(statsBundle.snapshot, statsBundle.today, statsBundle.healthLoaded); }
+    catch (e) { console.warn("[avatar] sync falló:", e); }
+  }, [statsBundle, avatarLoaded, syncFromStats]);
 
   const trainingProfile = useTrainingProfile();
   const todayRoutine: Routine | undefined = React.useMemo(
@@ -127,7 +131,7 @@ export const HomeScreen: React.FC = () => {
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 16 }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} tintColor={colors.accent} />}
     >
-      <FrameUnlockModal />
+      <CelebrationModal />
 
       {/* Cabecera */}
       <View style={styles.headerRow}>
@@ -201,6 +205,10 @@ export const HomeScreen: React.FC = () => {
         <RingItem label="Sueño" value={sleepH === null ? "—" : `${sleepH.toFixed(1)}h`} sub={`/ ${SLEEP_GOAL_H}h`}
           progress={(sleepH ?? 0) / SLEEP_GOAL_H} gradient={[colors.catFat, "#6366f1"]} />
       </Card>
+
+      {/* Nivel y retos semanales */}
+      <SectionHeader title="Retos y nivel" />
+      <WeeklyChallengesCard snapshot={statsBundle?.snapshot} today={statsBundle?.today} />
 
       {/* Readiness */}
       <Pressable onPress={() => navigation.navigate("Readiness")}>

@@ -25,6 +25,10 @@ export interface Snapshot {
   sleepH: Record<string, number>;
   protein: Record<string, number>;
   proteinTarget: number | null;
+  /** Series hechas por día (solo datos de la app, sin Health Connect). */
+  setsByDay?: Record<string, number>;
+  /** Músculos principales trabajados por día. */
+  musclesByDay?: Record<string, string[]>;
 }
 
 export interface AchievementDef {

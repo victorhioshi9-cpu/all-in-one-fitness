@@ -8,6 +8,7 @@ import { useSettingsStore } from "@/store/settingsStore";
 import { AvatarFrame } from "./AvatarFrame";
 import { useAvatarStore } from "./avatarStore";
 import { tierById } from "./frames";
+import { eventById } from "./events";
 
 export const CelebrationModal: React.FC = () => {
   const ev = useAvatarStore((s) => s.queue[0]);
@@ -38,6 +39,15 @@ export const CelebrationModal: React.FC = () => {
     sub = `${days} días de constancia. ¡Sigue así!`;
     cta = "Lucirlo";
     visual = <AvatarFrame size={150} uri={uri} tier={tier} initial={initial} />;
+  } else if (ev.type === "event") {
+    const e = eventById(ev.id);
+    if (!e) { dismiss(); return null; }
+    border = e.rings[0];
+    kicker = "¡MARCO ESPECIAL!";
+    big = e.label.toUpperCase();
+    sub = `${e.desc}. ¡Es tuyo para siempre!`;
+    cta = "Lucirlo";
+    visual = <AvatarFrame size={150} uri={uri} tier={e} initial={initial} />;
   } else if (ev.type === "level") {
     kicker = "¡SUBISTE DE NIVEL!";
     big = `NIVEL ${ev.level}`;
@@ -69,11 +79,11 @@ export const CelebrationModal: React.FC = () => {
           <Text style={styles.sub}>{sub}</Text>
           <Pressable
             style={styles.primary}
-            onPress={() => { if (ev.type === "frame") selectFrame("auto"); dismiss(); }}
+            onPress={() => { if (ev.type === "frame") selectFrame("auto"); else if (ev.type === "event") selectFrame(ev.id); dismiss(); }}
           >
             <Text style={styles.primaryText}>{cta}</Text>
           </Pressable>
-          {ev.type === "frame" && (
+          {(ev.type === "frame" || ev.type === "event") && (
             <Pressable onPress={dismiss} hitSlop={10}>
               <Text style={styles.secondary}>Cerrar</Text>
             </Pressable>

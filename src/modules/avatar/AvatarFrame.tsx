@@ -3,14 +3,14 @@ import React, { useEffect, useRef } from "react";
 import { View, Image, Text, Animated, Easing, StyleSheet } from "react-native";
 import { colors } from "@/theme/colors";
 import { Icon } from "@/components/Icon";
-import type { FrameTier } from "./frames";
+import type { FrameLook } from "./frames";
 
 const RING_W = 3;
 
 interface Props {
   size: number;
   uri: string | null;
-  tier: FrameTier | null;
+  tier: FrameLook | null;
   initial?: string;
   /** false = sin animación (miniaturas). */
   animate?: boolean;
@@ -29,13 +29,17 @@ export const AvatarFrame: React.FC<Props> = ({ size, uri, tier, initial, animate
   const pulse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!fancy) return;
-    const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 3200, easing: Easing.linear, useNativeDriver: true }));
-    const b = Animated.loop(Animated.sequence([
-      Animated.timing(pulse, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      Animated.timing(pulse, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
-    ]));
-    a.start(); b.start();
-    return () => { a.stop(); b.stop(); };
+    try {
+      const a = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 3200, easing: Easing.linear, useNativeDriver: true }));
+      const b = Animated.loop(Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
+      ]));
+      a.start(); b.start();
+      return () => { try { a.stop(); b.stop(); } catch { /* ignorar */ } };
+    } catch (e) {
+      console.warn("[avatar] animación del marco falló:", e);
+    }
   }, [fancy, spin, pulse]);
 
   const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
@@ -100,7 +104,7 @@ export const AvatarFrame: React.FC<Props> = ({ size, uri, tier, initial, animate
       )}
       {tier?.gem && (
         <View style={[styles.gem, { width: gem, height: gem, borderRadius: gem / 2, borderColor: tier.rings[0] }]}>
-          <Icon name="mci:diamond-stone" size={gem * 0.65} color={tier.glow} />
+          <Icon name={(tier.badge ?? "mci:diamond-stone") as any} size={gem * 0.65} color={tier.glow} />
         </View>
       )}
     </View>

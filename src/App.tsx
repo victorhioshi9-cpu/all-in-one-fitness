@@ -102,7 +102,10 @@ function AppInner() {
   const [showWelcome, setShowWelcome] = useState(true);
   const [startupDone, setStartupDone] = useState(false);
 
-  useEffect(() => { useAvatarStore.getState().load(); }, []);
+  useEffect(() => {
+    try { Promise.resolve(useAvatarStore.getState().load?.()).catch(() => {}); }
+    catch (e) { console.warn("[avatar] load falló:", e); }
+  }, []);
 
   useEffect(() => {
     loadAppFonts()

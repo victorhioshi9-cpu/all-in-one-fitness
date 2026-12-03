@@ -1,5 +1,6 @@
 /** snapshot.ts - Construye el Snapshot de logros a partir de datos ya cargados (puro). */
 import type { Snapshot } from "./achievements";
+import { dayKey } from "./days";
 import {
   computeStreak, trainingDays, volumeOf, maxSessionsInAnyWeek, maxExercisesInOneDay, type SetRow
 } from "./aggregate";
@@ -9,6 +10,15 @@ export function buildSnapshot(
   protein: Record<string, number>, proteinTarget: number | null, today: string
 ): Snapshot {
   const days = trainingDays(sets);
+  const setsByDay: Record<string, number> = {};
+  const musclesTmp: Record<string, Set<string>> = {};
+  for (const r of sets) {
+    const k = dayKey(r.created_at);
+    setsByDay[k] = (setsByDay[k] ?? 0) + 1;
+    if (r.primary_muscle) (musclesTmp[k] ??= new Set()).add(r.primary_muscle);
+  }
+  const musclesByDay: Record<string, string[]> = {};
+  for (const k of Object.keys(musclesTmp)) musclesByDay[k] = Array.from(musclesTmp[k]);
   return {
     today,
     trainingDays: days,
@@ -20,6 +30,6 @@ export function buildSnapshot(
     maxSessionsInWeek: maxSessionsInAnyWeek(sets),
     has1rm: sets.some((s) => (s.est_1rm_kg ?? 0) > 0),
     best1rm: Math.max(0, ...sets.map((s) => s.est_1rm_kg ?? 0)),
-    steps, sleepH, protein, proteinTarget
+    steps, sleepH, protein, proteinTarget, setsByDay, musclesByDay
   };
 }
