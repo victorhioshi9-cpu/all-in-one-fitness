@@ -215,6 +215,7 @@ export const NutritionScreen: React.FC = () => {
   const [supplements, setSupplements] = useState<any[]>([]);
   const [allFoods, setAllFoods] = useState<FoodRowExt[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<FoodCategory>("all");
+  const [foodsOpen, setFoodsOpen] = useState(false);
   const [showSearch, setShowSearch] = useState(false);
   const [showFinder, setShowFinder] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
@@ -343,9 +344,6 @@ export const NutritionScreen: React.FC = () => {
       {/* === Registro por chat: "comí 250g de arroz, agua 3 litros…" === */}
       <MealChatCard foods={allFoods} onLogged={refresh} />
 
-      {/* === Registro por chat: "comí 250g de arroz, agua 3 litros…" === */}
-      <MealChatCard foods={allFoods} onLogged={refresh} />
-
       {/* === Card: Macros con barras modernas === */}
       {macros && (
         <View style={styles.macrosCard}>
@@ -398,6 +396,46 @@ export const NutritionScreen: React.FC = () => {
         </Text>
       </View>
 
+      {/* === Agua === */}
+      <View style={styles.card}>
+        <View style={styles.waterHeader}>
+          <Text style={styles.cardTitle}>Agua</Text>
+          <Text style={styles.waterValue}>{water} ml</Text>
+        </View>
+        <View style={styles.waterBar}>
+          <View style={[styles.waterBarFill, { width: `${Math.min(100, (water / targetWater) * 100)}%` }]} />
+        </View>
+        <Text style={styles.muted}>Objetivo: {targetWater} ml</Text>
+        <View style={styles.waterButtons}>
+          <Pressable style={styles.waterBtn} onPress={() => addWater(250).then(refresh)}>
+            <Text style={styles.waterBtnEmoji}>🥛</Text>
+            <Text style={styles.waterBtnText}>+250</Text>
+          </Pressable>
+          <Pressable style={styles.waterBtn} onPress={() => addWater(500).then(refresh)}>
+            <Text style={styles.waterBtnEmoji}>💧</Text>
+            <Text style={styles.waterBtnText}>+500</Text>
+          </Pressable>
+          <Pressable style={[styles.waterBtn, styles.waterBtnL]} onPress={() => addWater(1000).then(refresh)}>
+            <Text style={styles.waterBtnEmoji}>🍶</Text>
+            <Text style={styles.waterBtnText}>+1L</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <Pressable
+        style={styles.foodListHeader}
+        onPress={() => setFoodsOpen((v) => !v)}
+      >
+        <Text style={styles.sectionTitle}>
+          {CATEGORIES.find((c) => c.value === selectedCategory)?.label ?? "Alimentos"}
+        </Text>
+        <Text style={styles.foodListCount}>
+          {filteredFoods.length} alimentos  {foodsOpen ? "▲" : "▼"}
+        </Text>
+      </Pressable>
+
+      {foodsOpen && (
+        <>
       {/* === Chips de categoría === */}
       <ScrollView
         horizontal
@@ -420,13 +458,6 @@ export const NutritionScreen: React.FC = () => {
       </ScrollView>
 
       {/* === Lista de alimentos filtrada === */}
-      <View style={styles.foodListHeader}>
-        <Text style={styles.sectionTitle}>
-          {CATEGORIES.find((c) => c.value === selectedCategory)?.label ?? "Alimentos"}
-        </Text>
-        <Text style={styles.foodListCount}>{filteredFoods.length} alimentos</Text>
-      </View>
-
       {filteredFoods.length === 0 ? (
         <View style={styles.foodEmpty}>
           <Text style={{ fontSize: 32, marginBottom: spacing.sm }}>🔍</Text>
@@ -467,37 +498,13 @@ export const NutritionScreen: React.FC = () => {
           ))}
         </View>
       )}
+        </>
+      )}
 
       {/* === Acciones rápidas === */}
       <Pressable style={styles.addActionBtn} onPress={() => setShowSearch(true)}>
         <Text style={styles.addActionText}>+ Comida</Text>
       </Pressable>
-
-      {/* === Agua === */}
-      <View style={styles.card}>
-        <View style={styles.waterHeader}>
-          <Text style={styles.cardTitle}>Agua</Text>
-          <Text style={styles.waterValue}>{water} ml</Text>
-        </View>
-        <View style={styles.waterBar}>
-          <View style={[styles.waterBarFill, { width: `${Math.min(100, (water / targetWater) * 100)}%` }]} />
-        </View>
-        <Text style={styles.muted}>Objetivo: {targetWater} ml</Text>
-        <View style={styles.waterButtons}>
-          <Pressable style={styles.waterBtn} onPress={() => addWater(250).then(refresh)}>
-            <Text style={styles.waterBtnEmoji}>🥛</Text>
-            <Text style={styles.waterBtnText}>+250</Text>
-          </Pressable>
-          <Pressable style={styles.waterBtn} onPress={() => addWater(500).then(refresh)}>
-            <Text style={styles.waterBtnEmoji}>💧</Text>
-            <Text style={styles.waterBtnText}>+500</Text>
-          </Pressable>
-          <Pressable style={[styles.waterBtn, styles.waterBtnL]} onPress={() => addWater(1000).then(refresh)}>
-            <Text style={styles.waterBtnEmoji}>🍶</Text>
-            <Text style={styles.waterBtnText}>+1L</Text>
-          </Pressable>
-        </View>
-      </View>
 
       {/* === Suplementos hoy === */}
       {supplements.length > 0 && (
