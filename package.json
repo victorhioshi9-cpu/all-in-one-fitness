@@ -1,6 +1,6 @@
 {
   "name": "all-in-one-fitness",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "description": "All-in-One Fitness & AI Biomechanical Coach - Android APK (React Native + Expo Dev Build)",
   "main": "index.ts",
@@ -15,7 +15,8 @@
     "test:cloud": "node scripts/test-cloud-e2e.js",
     "test:summary": "node scripts/test-workout-summary.js",
     "test:calc": "node --experimental-strip-types scripts/test-body-calc.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:free": "node --experimental-strip-types --no-warnings scripts/test-free-exercise.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "1.23.1",

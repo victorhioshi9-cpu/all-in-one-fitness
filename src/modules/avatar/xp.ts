@@ -9,7 +9,7 @@ import type { Snapshot } from "@/modules/stats/achievements";
 export const xpForLevel = (n: number): number => 50 * n * (n - 1);
 
 export function derivedXp(s: Snapshot): number {
-  return s.trainingDays.size * 50 + s.totalSets * 2 + Math.floor(s.totalVolume / 500) + s.streak.best * 5;
+  return s.trainingDays.size * 50 + s.totalSets * 2 + Math.floor(s.totalVolume / 500) + s.streak.best * 5 + (s.freeXp ?? 0);
 }
 
 export interface LevelInfo { level: number; cur: number; next: number; pct: number; toNext: number }

@@ -91,7 +91,7 @@ const BACKUP_TABLES = [
   "nutrition_logs", "hydration_logs", "supplement_logs",
   "health_connect_cache", "personal_records", "routines",
   "foods", "periodization_cycles", "weekly_meal_plan",
-  "set_state_tags", "set_recordings"
+  "set_state_tags", "set_recordings", "free_activities"
 ];
 
 export async function exportFullBackupAsJson(): Promise<string> {

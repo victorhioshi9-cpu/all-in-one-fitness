@@ -33,7 +33,8 @@ export const SYNCABLE_TABLES = [
   "nutrition_logs",
   "hydration_logs",
   "health_connect_cache",
-  "personal_records"
+  "personal_records",
+  "free_activities"
 ] as const;
 
 export type TableName = typeof SYNCABLE_TABLES[number];
@@ -63,7 +64,11 @@ export const TABLE_COLUMNS: Record<TableName, string[]> = {
     "started_at", "ended_at", "value", "unit", "source_app", "raw_meta",
     "ingested_at"],
   personal_records: ["id", "device_id", "exercise_id", "record_type", "value",
-    "achieved_at", "set_id", "created_at"]
+    "achieved_at", "set_id", "created_at"],
+  free_activities: ["id", "device_id", "name", "name_key", "metric", "minutes", "distance_km",
+    "rounds", "sets_count", "reps", "weight_kg", "effort", "rpe", "attribute", "xp", "source",
+    "workout_id", "exercise_id", "set_ids", "performed_at", "notes", "deleted_at",
+    "created_at", "updated_at", "synced_at"]
 };
 
 /** Columnas que en la nube son jsonb y en SQLite son TEXT (JSON). */
@@ -72,7 +77,7 @@ export const JSON_COLUMNS = ["tempo_sec", "pose_summary", "exercise_order", "bio
 export const BOOL_COLUMNS = ["full_rom", "is_supplement", "is_custom"];
 /** Columnas de fecha-hora (SQLite ms epoch <-> nube ISO). */
 export const TIME_COLUMNS = ["started_at", "ended_at", "measured_at", "logged_at", "achieved_at",
-  "created_at", "updated_at", "synced_at", "ingested_at"];
+  "created_at", "updated_at", "synced_at", "ingested_at", "performed_at", "deleted_at"];
 
 export interface SyncRunResult {
   pushed: number;

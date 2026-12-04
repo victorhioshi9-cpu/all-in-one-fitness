@@ -20,7 +20,8 @@ import {
   Modal, TextInput, ImageBackground
 } from "react-native";
 import { colors, spacing, radius, glow, overlay } from "@/theme/colors";
-import { ImageHero, GradientFill, FadeIn, EmptyState } from "@/components/ui";
+import { ImageHero, GradientFill, FadeIn, EmptyState, PrimaryButton } from "@/components/ui";
+import { useNavigation } from "@react-navigation/native";
 import { COVERS, type CoverKey } from "@/theme/images";
 import { Glyph } from "@/components/Icon";
 import { openDatabase, queryAsync } from "@/modules/persistence/db";
@@ -61,6 +62,7 @@ const DIFFICULTY_LABEL: Record<Routine["difficulty"], string> = {
 };
 
 export const WorkoutsScreen: React.FC = () => {
+  const navigation = useNavigation<any>();
   const [workouts, setWorkouts] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [showTool, setShowTool] = useState<ToolKind>(null);
@@ -133,6 +135,10 @@ export const WorkoutsScreen: React.FC = () => {
       <FadeIn>
         <Text style={styles.title}>Entrenos</Text>
         <Text style={styles.subtitle}>Planifica tu semana y sigue rutinas guiadas</Text>
+        <PrimaryButton
+          label="Ejercicio libre" icon="add-circle-outline" variant="ghost"
+          onPress={() => navigation.navigate("FreeExercise")} style={{ marginTop: spacing.md, alignSelf: "flex-start" }}
+        />
       </FadeIn>
 
       {/* Deload alerts */}

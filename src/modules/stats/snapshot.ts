@@ -1,15 +1,19 @@
 /** snapshot.ts - Construye el Snapshot de logros a partir de datos ya cargados (puro). */
 import type { Snapshot } from "./achievements";
 import { dayKey } from "./days";
+import type { FreeSummary } from "@/modules/freeExercise/freeXp";
 import {
   computeStreak, trainingDays, volumeOf, maxSessionsInAnyWeek, maxExercisesInOneDay, type SetRow
 } from "./aggregate";
 
 export function buildSnapshot(
   sets: SetRow[], steps: Record<string, number>, sleepH: Record<string, number>,
-  protein: Record<string, number>, proteinTarget: number | null, today: string
+  protein: Record<string, number>, proteinTarget: number | null, today: string,
+  free?: FreeSummary
 ): Snapshot {
   const days = trainingDays(sets);
+  // Ejercicios libres (tiempo/distancia/rondas): un día con ≥ 10 min cuenta como entrenado.
+  if (free) for (const d of free.days) days.add(d);
   const setsByDay: Record<string, number> = {};
   const musclesTmp: Record<string, Set<string>> = {};
   for (const r of sets) {
@@ -30,6 +34,8 @@ export function buildSnapshot(
     maxSessionsInWeek: maxSessionsInAnyWeek(sets),
     has1rm: sets.some((s) => (s.est_1rm_kg ?? 0) > 0),
     best1rm: Math.max(0, ...sets.map((s) => s.est_1rm_kg ?? 0)),
-    steps, sleepH, protein, proteinTarget, setsByDay, musclesByDay
+    steps, sleepH, protein, proteinTarget, setsByDay, musclesByDay,
+    freeXp: free?.xpTotal ?? 0,
+    freeMinutesByDay: free?.minutesByDay
   };
 }

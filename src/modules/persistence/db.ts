@@ -35,6 +35,7 @@ const DB_NAME = "aio_fitness.db";
 // Para regenerar los .ts tras editar los .sql: node scripts/inline-sql.js
 import schemaSql from "./schema";
 import schemaPhase3Sql from "./schema_phase3";
+import schemaPhase4Sql from "./schema_phase4";
 
 let _db: SQLite.SQLiteDatabase | null = null;
 let _ready = false;
@@ -50,6 +51,8 @@ export async function openDatabase(): Promise<SQLite.SQLiteDatabase> {
     await applySchema(db);
     // Aplicar migraciones Fase 3 (idempotentes con IF NOT EXISTS)
     await applySchemaFile(db, schemaPhase3Sql);
+    // v0.12: ejercicios libres (tabla nueva, aditiva e idempotente)
+    await applySchemaFile(db, schemaPhase4Sql);
     await ensureExtraColumns(db);
     _ready = true;
   }

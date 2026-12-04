@@ -8,7 +8,8 @@ const path = require("path");
 const ROOT = process.cwd();
 const files = [
   ["src/modules/persistence/schema.sql", "src/modules/persistence/schema.ts"],
-  ["src/modules/persistence/schema_phase3.sql", "src/modules/persistence/schema_phase3.ts"]
+  ["src/modules/persistence/schema_phase3.sql", "src/modules/persistence/schema_phase3.ts"],
+  ["src/modules/persistence/schema_phase4.sql", "src/modules/persistence/schema_phase4.ts"]
 ];
 
 for (const [src, dst] of files) {

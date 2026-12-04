@@ -29,6 +29,10 @@ export interface Snapshot {
   setsByDay?: Record<string, number>;
   /** Músculos principales trabajados por día. */
   musclesByDay?: Record<string, string[]>;
+  /** XP de ejercicios libres sin series (tiempo/distancia/rondas), con tope diario ya aplicado. */
+  freeXp?: number;
+  /** Minutos equivalentes de ejercicios libres por día. */
+  freeMinutesByDay?: Record<string, number>;
 }
 
 export interface AchievementDef {

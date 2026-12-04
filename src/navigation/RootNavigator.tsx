@@ -40,6 +40,7 @@ import { Icon, type IconName } from "@/components/Icon";
 
 import { exportWorkoutAsJson, exportWorkoutAsCsv, exportFullBackupAsJson, exportTableAsCsv } from "@/modules/export/exportService";
 import { openDatabase, queryAsync } from "@/modules/persistence/db";
+import { FreeExerciseScreen } from "@/modules/freeExercise/FreeExerciseScreen";
 import { useWorkoutStore } from "@/store/workoutStore";
 
 const Tab = createBottomTabNavigator();
@@ -66,7 +67,7 @@ const ExportScreenImpl: React.FC = () => {
   const [workouts, setWorkouts] = React.useState<any[]>([]);
   const [tables] = React.useState([
     "workouts", "sets", "rep_events", "body_metrics", "nutrition_logs",
-    "hydration_logs", "health_connect_cache", "personal_records"
+    "hydration_logs", "health_connect_cache", "personal_records", "free_activities"
   ]);
 
   React.useEffect(() => {
@@ -114,6 +115,7 @@ const TabBarMoreScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
     { label: "Mi perfil", target: "Profile", icon: "person-outline" },
     { label: "Progreso y gráficas", target: "Progress", icon: "stats-chart-outline" },
     { label: "Logros y racha", target: "Achievements", icon: "trophy-outline" },
+    { label: "Ejercicio libre", target: "FreeExercise", icon: "add-circle-outline" },
     { label: "Mi plan", target: "Plan", icon: "flag-outline" },
     { label: "Readiness", target: "Readiness", icon: "pulse-outline" },
     { label: "Salud y wearables", target: "Health", icon: "heart-outline" },
@@ -248,6 +250,7 @@ export const RootNavigator: React.FC = () => {
       <Stack.Screen name="Plan" component={PlanScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Mi plan" }} />
       <Stack.Screen name="Physique" component={PhysiqueScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Análisis físico" }} />
       <Stack.Screen name="Scale" component={ScaleScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Báscula S400" }} />
+      <Stack.Screen name="FreeExercise" component={FreeExerciseScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Ejercicio libre" }} />
       <Stack.Screen name="Calendar" component={CalendarScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Calendario" }} />
       <Stack.Screen name="Periodization" component={PeriodizationScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Periodización" }} />
       <Stack.Screen name="MealPlanner" component={MealPlannerScreen} options={{ presentation: "modal", headerShown: true, headerTintColor: colors.accent, headerStyle: { backgroundColor: colors.bg }, headerTitle: "Plan de comidas" }} />

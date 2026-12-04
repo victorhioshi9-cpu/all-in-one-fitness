@@ -15,6 +15,8 @@ import { dayKey, lastNDays, todayKey, addDays } from "./days";
 import { buildSnapshot } from "./snapshot";
 import { computeStreak, weeklyBuckets, trainingDays, type SeriesInput, type SetRow, type WeekBucket, type Streak } from "./aggregate";
 import type { Snapshot } from "./achievements";
+import { loadFreeStatRows } from "@/modules/freeExercise/freeStatsQuery";
+import { summarizeFree, type FreeSummary } from "@/modules/freeExercise/freeXp";
 
 const CACHE_KEY = "aio_stats_cache_v1";
 const ACH_KEY = "aio_achievements_v1";
@@ -94,19 +96,26 @@ async function loadDbData(daysBack: number) {
   for (const r of nutri) if (r.p > 0) protein[r.day] = Math.round(r.p);
   const weightDb: Record<string, number> = {};
   for (const r of wRows) weightDb[dayKey(r.measured_at)] = r.weight_kg;
-  return { sets, protein, weightDb };
+  // Ejercicios libres sin series: suman XP y días entrenados (la fuerza ya cuenta por `sets`).
+  const freeRows = await loadFreeStatRows();
+  const free = summarizeFree(freeRows.map((r) => ({
+    day: dayKey(r.performed_at), metric: r.metric, minutes: r.minutes, distanceKm: r.distance_km,
+    rounds: r.rounds, effort: r.effort, rpe: r.rpe
+  })));
+  return { sets, protein, weightDb, free };
 }
 
 function assemble(
   today: string, sets: SetRow[], protein: Record<string, number>,
   steps: Record<string, number>, sleepH: Record<string, number>,
-  weightMap: Record<string, number>, healthLoaded: boolean
+  weightMap: Record<string, number>, healthLoaded: boolean,
+  free?: FreeSummary
 ): StatsBundle {
   const st = useSettingsStore.getState();
   const weight = Object.keys(weightMap).sort().map((day) => ({ day, kg: weightMap[day] }));
   // Si no hay ninguna medición, usa el peso del perfil como único punto.
   if (weight.length === 0 && st.weightKg) weight.push({ day: today, kg: st.weightKg });
-  const snapshot = buildSnapshot(sets, steps, sleepH, protein, st.targetProteinG ?? null, today);
+  const snapshot = buildSnapshot(sets, steps, sleepH, protein, st.targetProteinG ?? null, today, free);
   return {
     today, sets,
     input: { sets, steps, sleepH, protein, weight },
@@ -118,6 +127,9 @@ function assemble(
 }
 
 let memo: { at: number; bundle: StatsBundle } | null = null;
+
+/** Descarta la caché de 45 s (p. ej. tras registrar un ejercicio libre) para ver el XP al instante. */
+export function invalidateStatsCache(): void { memo = null; }
 let inflight: Promise<StatsBundle> | null = null;
 
 /** Carga estadísticas. `onPartial` recibe el resultado de SQLite antes de que termine Health Connect. */
@@ -126,16 +138,16 @@ export async function loadStats(onPartial?: (b: StatsBundle) => void, force = fa
   if (inflight) return inflight;
   inflight = (async () => {
     const today = todayKey();
-    const { sets, protein, weightDb } = await loadDbData(400);
+    const { sets, protein, weightDb, free } = await loadDbData(400);
     const cache = await loadCache();
     // Fase 1: lo que ya hay en caché + SQLite
     const wMap = { ...positives(cache.weight), ...weightDb };
-    const first = assemble(today, sets, protein, positives(cache.steps), positives(cache.sleep), wMap, false);
+    const first = assemble(today, sets, protein, positives(cache.steps), positives(cache.sleep), wMap, false, free);
     onPartial?.(first);
     // Fase 2: Health Connect
     await fillHealth(cache, lastNDays(today, HC_DAYS), today);
     try { await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch { /* ignorar */ }
-    const final = assemble(today, sets, protein, positives(cache.steps), positives(cache.sleep), { ...positives(cache.weight), ...weightDb }, true);
+    const final = assemble(today, sets, protein, positives(cache.steps), positives(cache.sleep), { ...positives(cache.weight), ...weightDb }, true, free);
     memo = { at: Date.now(), bundle: final };
     return final;
   })().finally(() => { inflight = null; });

@@ -13,7 +13,8 @@ import { localColumns, JSON_COLUMNS, BOOL_COLUMNS, TIME_COLUMNS } from "./syncSe
 
 /** Padres primero. */
 export const RESTORE_TABLES = [
-  "workouts", "sets", "rep_events", "body_metrics", "nutrition_logs", "hydration_logs", "personal_records"
+  "workouts", "sets", "rep_events", "body_metrics", "nutrition_logs", "hydration_logs", "personal_records",
+  "free_activities"
 ] as const;
 
 export interface RestoreResult {
@@ -101,10 +102,20 @@ export async function restoreFromCloud(onProgress?: (msg: string) => void): Prom
 
   for (const table of RESTORE_TABLES) {
     onProgress?.(`Descargando ${table}…`);
-    const rows = await fetchAll(supabase, table, dataId);
-    const res = await insertRows(db, table, rows);
-    perTable[table] = { fetched: rows.length, ...res };
-    total += res.inserted;
+    try {
+      const rows = await fetchAll(supabase, table, dataId);
+      const res = await insertRows(db, table, rows);
+      perTable[table] = { fetched: rows.length, ...res };
+      total += res.inserted;
+    } catch (e) {
+      // Tabla nueva (v0.12): si la migración de Supabase aún no se ejecutó, no se aborta toda la restauración.
+      if (table === "free_activities") {
+        console.warn("[restore] free_activities no disponible en la nube (¿falta migration_v0.12?):", e);
+        perTable[table] = { fetched: 0, inserted: 0, skipped: 0 };
+        continue;
+      }
+      throw e;
+    }
   }
 
   // Lo restaurado ya está en la nube: no lo vuelvas a subir.
