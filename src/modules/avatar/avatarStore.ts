@@ -1,6 +1,6 @@
 /**
- * avatarStore.ts - Foto de perfil, constancia, marco, títulos, XP/nivel, retos semanales y
- * cola de celebraciones (todo persistido en AsyncStorage).
+ * avatarStore.ts - Foto de perfil, constancia, marco, títulos, XP/nivel/RANGO, retos semanales y
+ * cola de celebraciones (todo persistido en AsyncStorage; el progreso va en el respaldo de la nube).
  */
 import { create } from "zustand";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -12,6 +12,9 @@ import { evaluateEvents, eventById } from "./events";
 import { bestTitle, titleById, unlockedTitleIds, type TitleDef } from "./titles";
 import { consistencyDays } from "./frames";
 import { derivedXp, levelInfo, type LevelInfo } from "./xp";
+import {
+  rankIndexForXp, rankInfo, rankLook, rankLookForIndex, mainFromFrameId, isMainUnlocked, mainOf, type RankInfo
+} from "./ranks";
 import { evaluateChallenges, PERFECT_WEEK_XP } from "./challenges";
 
 const KEY = "aio_avatar_v1";
@@ -20,6 +23,7 @@ export type CelebrationEvent =
   | { type: "frame"; frame: FrameId }
   | { type: "event"; id: string }
   | { type: "level"; level: number }
+  | { type: "rank"; index: number }
   | { type: "challenge"; label: string; xp: number };
 
 interface Persisted {
@@ -41,6 +45,12 @@ interface Persisted {
   claimed: Record<string, number>;
   /** Nivel más alto ya celebrado (0 = nunca sincronizado). */
   celebratedLevel: number;
+  /** XP más alta alcanzada: el XP/nivel/rango efectivos nunca bajan de aquí (aunque borres datos). */
+  xpPeak: number;
+  /** Escalón de rango más alto alcanzado (0 = Hierro III … 17 = Titán I). Nunca baja. */
+  rankPeak: number;
+  /** Escalón de rango ya celebrado (-1 = nunca sincronizado: la primera vez se guarda sin celebrar). */
+  celebratedRank: number;
 }
 
 interface AvatarState extends Persisted {
@@ -60,7 +70,8 @@ const save = (s: Persisted) => {
   AsyncStorage.setItem(KEY, JSON.stringify({
     photoUri: s.photoUri, tenureDays: s.tenureDays, selectedFrame: s.selectedFrame, eventFrames: s.eventFrames,
     titleIds: s.titleIds, selectedTitle: s.selectedTitle, celebratedDays: s.celebratedDays,
-    xp: s.xp, bonusXp: s.bonusXp, claimed: s.claimed, celebratedLevel: s.celebratedLevel
+    xp: s.xp, bonusXp: s.bonusXp, claimed: s.claimed, celebratedLevel: s.celebratedLevel,
+    xpPeak: s.xpPeak, rankPeak: s.rankPeak, celebratedRank: s.celebratedRank
   })).catch(() => {});
 };
 
@@ -96,8 +107,10 @@ function runSync(set: SetFn, get: () => AvatarState, snapshot: Snapshot, today: 
 
     // --- Títulos, XP y nivel ---
     const titleIds = Array.from(new Set([...st.titleIds, ...unlockedTitleIds(snapshot, tenure, { perfectWeeks })]));
-    const xp = derivedXp(snapshot) + bonus;
+    // XP efectivo: nunca baja. Si borras entrenos o se pierde el XP de retos, se conserva el máximo alcanzado.
+    const xp = Math.max(derivedXp(snapshot) + bonus, st.xpPeak);
     const level = levelInfo(xp).level;
+    const rankIdx = Math.max(rankIndexForXp(xp), st.rankPeak);
 
     // --- Celebraciones (marco, nivel) ---
     let queue = [...st.queue];
@@ -112,6 +125,14 @@ function runSync(set: SetFn, get: () => AvatarState, snapshot: Snapshot, today: 
       queue = queue.filter((e) => e.type !== "level");
       queue.push({ type: "level", level });
     }
+    // Rango: sube por XP acumulada y NUNCA baja (faltar días no cuenta en contra).
+    let celebratedRank = st.celebratedRank;
+    if (celebratedRank < 0) {
+      celebratedRank = rankIdx; // primera vez: se guarda el rango actual sin celebrar (usuarios con XP previa)
+    } else if (rankIdx > celebratedRank) {
+      queue = queue.filter((e) => e.type !== "rank");
+      queue.push({ type: "rank", index: rankIdx });
+    }
     // Marcos de evento nuevos (se conservan para siempre)
     const eventFrames = [...st.eventFrames];
     for (const r of evaluateEvents(snapshot, today)) {
@@ -122,14 +143,17 @@ function runSync(set: SetFn, get: () => AvatarState, snapshot: Snapshot, today: 
     }
     queue = [...queue, ...events];
 
-    set({ tenureDays: tenure, eventFrames, titleIds, xp, bonusXp: bonus, claimed, celebratedLevel, queue });
+    set({
+      tenureDays: tenure, eventFrames, titleIds, xp, bonusXp: bonus, claimed, celebratedLevel, queue,
+      xpPeak: xp, rankPeak: rankIdx, celebratedRank
+    });
     save(get());
 }
 
 export const useAvatarStore = create<AvatarState>((set, get) => ({
   photoUri: null, tenureDays: 0, selectedFrame: "auto", eventFrames: [],
   titleIds: ["recluta"], selectedTitle: "auto", celebratedDays: 0,
-  xp: 0, bonusXp: 0, claimed: {}, celebratedLevel: 0,
+  xp: 0, bonusXp: 0, claimed: {}, celebratedLevel: 0, xpPeak: 0, rankPeak: 0, celebratedRank: -1,
   loaded: false, queue: [],
 
   load: async () => {
@@ -137,8 +161,14 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
       const raw = await AsyncStorage.getItem(KEY);
       if (raw) {
         const p = JSON.parse(raw) as Partial<Persisted>;
+        // Tras restaurar un respaldo, la ruta de la foto puede no existir en este teléfono.
+        let photoUri = p.photoUri ?? null;
+        if (photoUri) {
+          try { const info = await FileSystem.getInfoAsync(photoUri); if (!info.exists) photoUri = null; }
+          catch { /* si no se puede comprobar, se conserva */ }
+        }
         set({
-          photoUri: p.photoUri ?? null,
+          photoUri,
           tenureDays: p.tenureDays ?? 0,
           selectedFrame: p.selectedFrame ?? "auto",
           eventFrames: p.eventFrames ?? [],
@@ -148,7 +178,10 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
           xp: p.xp ?? 0,
           bonusXp: p.bonusXp ?? 0,
           claimed: p.claimed ?? {},
-          celebratedLevel: p.celebratedLevel ?? 0
+          celebratedLevel: p.celebratedLevel ?? 0,
+          xpPeak: Math.max(p.xpPeak ?? 0, p.xp ?? 0), // guardados antiguos: su XP actual es su pico
+          rankPeak: Math.max(p.rankPeak ?? 0, rankIndexForXp(Math.max(p.xpPeak ?? 0, p.xp ?? 0))),
+          celebratedRank: p.celebratedRank ?? -1
         });
       }
     } catch { /* ignorar */ }
@@ -185,6 +218,8 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
       if (t) patch.celebratedDays = Math.max(get().celebratedDays, t.minDays);
     } else if (first?.type === "level") {
       patch.celebratedLevel = Math.max(get().celebratedLevel, first.level);
+    } else if (first?.type === "rank") {
+      patch.celebratedRank = Math.max(get().celebratedRank, first.index);
     }
     set({ ...patch, queue: rest } as any);
     save(get());
@@ -194,20 +229,41 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
   selectTitle: (id) => { set({ selectedTitle: id }); save(get()); }
 }));
 
-/** Marco que se muestra: el elegido si está desbloqueado; si no, el más alto por constancia ("auto"). */
+/**
+ * Marco que se muestra. Lo decide una función pura (testeable):
+ *  - "none" → ninguno · "auto" → el de tu rango actual (con insignia III/II/I).
+ *  - Un marco de rango principal ya alcanzado, un marco de constancia vigente o un marco de evento conseguido.
+ *  - Si lo elegido ya no está disponible (p. ej. constancia perdida), se vuelve al marco de rango: nunca queda vacío.
+ */
+export function resolveActiveFrame(
+  sel: FrameId | "auto" | string, tenureDays: number, eventFrames: string[], rankPeak: number
+): FrameLook | null {
+  if (sel === "none") return null;
+  const current = rankLookForIndex(rankPeak);
+  if (sel !== "auto") {
+    const m = mainFromFrameId(sel);
+    if (m >= 0 && isMainUnlocked(m, rankPeak)) return m === mainOf(rankPeak) ? current : rankLook(m);
+    const t = tierById(sel as FrameId);
+    if (t && tenureDays >= t.minDays) return t;
+    const e = eventById(sel);
+    if (e && eventFrames.includes(e.id)) return e;
+  }
+  return current;
+}
+
 export function useActiveFrame(): FrameLook | null {
   const days = useAvatarStore((s) => s.tenureDays);
   const sel = useAvatarStore((s) => s.selectedFrame);
   const events = useAvatarStore((s) => s.eventFrames);
-  const best = tierForDays(days);
-  if (sel === "none") return null;
-  if (sel !== "auto") {
-    const t = tierById(sel as FrameId);
-    if (t && days >= t.minDays) return t;
-    const e = eventById(sel);
-    if (e && events.includes(e.id)) return e;
-  }
-  return best;
+  const peak = useAvatarStore((s) => s.rankPeak);
+  return resolveActiveFrame(sel, days, events, peak);
+}
+
+/** Rango actual (nunca menor que el más alto alcanzado). */
+export function useRank(): RankInfo {
+  const xp = useAvatarStore((s) => s.xp);
+  const peak = useAvatarStore((s) => s.rankPeak);
+  return rankInfo(xp, peak);
 }
 
 /** Título que se muestra: el elegido si está desbloqueado; si no, el más prestigioso. */

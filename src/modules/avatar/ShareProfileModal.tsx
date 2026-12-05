@@ -45,7 +45,7 @@ export const ShareProfileModal: React.FC<{ visible: boolean; onClose: () => void
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           {/* Lo que se captura como imagen */}
           <View ref={ref} collapsable={false} style={[styles.card, { borderColor: accent }]}>
-            <Text style={styles.brand}>ALL-IN-ONE FITNESS</Text>
+            <Text style={styles.brand}>TITAN WARRIOR</Text>
             <View style={{ marginVertical: spacing.lg }}>
               <AvatarFrame size={150} level={lv.level} uri={uri} tier={frame} initial={initial} />
             </View>

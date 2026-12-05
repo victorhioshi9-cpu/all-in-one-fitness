@@ -1,14 +1,18 @@
 /**
- * frames.ts - Marcos de foto de perfil según constancia (estilo "rangos" de juego).
+ * frames.ts - Marcos de foto de perfil por CONSTANCIA (racha de entrenamiento).
+ *
+ * OJO: el RANGO (Hierro → Titán, con subrangos) es otra escalera y vive en ranks.ts: sale de la
+ * XP acumulada y nunca baja. Estos marcos de constancia son un extra que sí depende de la racha.
  *
  * Constancia = días del periodo de entrenamiento continuo actual. El periodo se
  * rompe si pasan más de MAX_GAP_DAYS días sin entrenar (descansar 1-2 días no lo rompe).
  *
- *   Bronce   ≥ 30 días  (1 mes)
- *   Plata    ≥ 45 días  (1 mes y medio)
- *   Oro      ≥ 60 días  (2 meses)
- *   Diamante ≥ 75 días  (2 meses y medio)
- *   Platino  ≥ 90 días  (3 meses) - platino fusionado con diamante
+ *   Constancia 30  ≥ 30 días  (id interno: bronze)
+ *   Constancia 45  ≥ 45 días  (silver)
+ *   Constancia 60  ≥ 60 días  (gold)
+ *   Constancia 75  ≥ 75 días  (diamond)
+ *   Constancia 90  ≥ 90 días  (platinum)
+ * (Los ids internos no cambian, así que lo que cada usuario eligió sigue siendo válido.)
  */
 import { addDays, dayDiff } from "@/modules/stats/days";
 
@@ -27,6 +31,8 @@ export interface FrameLook {
   badge?: string;
   /** Brillo giratorio + halo pulsante. */
   animated: boolean;
+  /** Solo marcos de rango "vivos": subrango (3 = III, 2 = II, 1 = I) para la insignia. */
+  sub?: 1 | 2 | 3;
 }
 
 export interface FrameTier extends FrameLook {
@@ -37,11 +43,11 @@ export interface FrameTier extends FrameLook {
 export const MAX_GAP_DAYS = 7;
 
 export const FRAME_TIERS: FrameTier[] = [
-  { id: "bronze",   label: "Bronce",   minDays: 30, rings: ["#cd7f32", "#8c5a2b"],                       glow: "#cd7f32", gem: false, animated: false },
-  { id: "silver",   label: "Plata",    minDays: 45, rings: ["#f3f4f6", "#9ca3af"],                       glow: "#d1d5db", gem: false, animated: false },
-  { id: "gold",     label: "Oro",      minDays: 60, rings: ["#fde047", "#f2b230", "#b7791f"],            glow: "#facc15", gem: false, animated: false },
-  { id: "diamond",  label: "Diamante", minDays: 75, rings: ["#a5f3fc", "#38bdf8", "#67e8f9"],            glow: "#22d3ee", gem: true, animated: true },
-  { id: "platinum", label: "Platino Diamante", minDays: 90, rings: ["#ffffff", "#c4b5fd", "#67e8f9", "#e5e7eb"], glow: "#a78bfa", gem: true, animated: true }
+  { id: "bronze",   label: "Constancia 30", minDays: 30, rings: ["#cd7f32", "#8c5a2b"],                       glow: "#cd7f32", gem: false, animated: false },
+  { id: "silver",   label: "Constancia 45", minDays: 45, rings: ["#f3f4f6", "#9ca3af"],                       glow: "#d1d5db", gem: false, animated: false },
+  { id: "gold",     label: "Constancia 60", minDays: 60, rings: ["#fde047", "#f2b230", "#b7791f"],            glow: "#facc15", gem: false, animated: false },
+  { id: "diamond",  label: "Constancia 75", minDays: 75, rings: ["#a5f3fc", "#38bdf8", "#67e8f9"],            glow: "#22d3ee", gem: true, animated: true },
+  { id: "platinum", label: "Constancia 90", minDays: 90, rings: ["#ffffff", "#c4b5fd", "#67e8f9", "#e5e7eb"], glow: "#a78bfa", gem: true, animated: true }
 ];
 
 export const tierById = (id: FrameId): FrameTier | null =>

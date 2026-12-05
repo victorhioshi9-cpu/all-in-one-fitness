@@ -1,5 +1,6 @@
 /**
- * xp.ts - XP y niveles. El XP "base" se calcula de tus datos (nunca baja mientras no borres entrenos):
+ * xp.ts - XP y niveles. El XP "base" se calcula de tus datos. Si borras datos puede bajar, pero el
+ * perfil guarda el XP máximo alcanzado (xpPeak, ver avatarStore): ni el nivel ni el rango retroceden.
  *   50 por día entrenado + 2 por serie + 1 por cada 500 kg de volumen + 5 por cada día de tu mejor racha.
  * A eso se suma el XP de retos semanales (guardado aparte).
  * Nivel n empieza en 50·n·(n-1) XP: 0, 100, 300, 600, 1000, 1500, 2100…

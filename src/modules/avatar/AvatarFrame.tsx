@@ -1,4 +1,4 @@
-/** AvatarFrame.tsx - Foto circular con marco (anillos + brillo). Diamante y Platino brillan en movimiento. */
+/** AvatarFrame.tsx - Foto circular con marco (anillos + brillo). Platino, Titán y los marcos especiales brillan en movimiento. */
 import React, { useEffect, useRef } from "react";
 import { View, Image, Text, Animated, Easing, StyleSheet } from "react-native";
 import { colors } from "@/theme/colors";
@@ -6,6 +6,7 @@ import { Icon } from "@/components/Icon";
 import type { FrameLook } from "./frames";
 
 const RING_W = 3;
+const ROMAN: Record<number, string> = { 3: "III", 2: "II", 1: "I" };
 
 interface Props {
   size: number;
@@ -45,12 +46,18 @@ export const AvatarFrame: React.FC<Props> = ({ size, uri, tier, initial, animate
   const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
   const spark = Math.max(5, Math.round(size * 0.09));
   const halo = Math.max(2, Math.round(size * 0.08));
+  // Subrango: el brillo del marco crece de III a I (micro-ajuste visual de cada escalón).
+  const glowBoost = tier?.sub === 1 ? 1.3 : tier?.sub === 2 ? 1 : tier?.sub === 3 ? 0.75 : 1;
 
   return (
     <View
       style={[
         { width: size, height: size },
-        tier && !fancy && { shadowColor: tier.glow, shadowOpacity: 0.9, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } }
+        tier && !fancy && {
+          shadowColor: tier.glow, shadowOffset: { width: 0, height: 0 },
+          shadowOpacity: tier.sub ? Math.min(1, 0.7 * glowBoost) : 0.9,
+          shadowRadius: tier.sub ? Math.round(10 * glowBoost) : 10
+        }
       ]}
     >
       {fancy && tier && (
@@ -59,7 +66,7 @@ export const AvatarFrame: React.FC<Props> = ({ size, uri, tier, initial, animate
           style={{
             position: "absolute", top: -halo, left: -halo, right: -halo, bottom: -halo,
             borderRadius: (size + halo * 2) / 2, backgroundColor: tier.glow,
-            opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.12, 0.42] })
+            opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.12 * glowBoost, 0.42 * glowBoost] })
           }}
         />
       )}
@@ -102,8 +109,19 @@ export const AvatarFrame: React.FC<Props> = ({ size, uri, tier, initial, animate
           <Text style={[styles.lvlText, { fontSize: gem * 0.55 }]}>{level}</Text>
         </View>
       )}
+      {tier?.sub && size >= 56 && (
+        <View style={[styles.subBadge, { minWidth: gem, height: gem, borderRadius: gem / 2, borderColor: tier.rings[0] }]}>
+          <Text style={[styles.subText, { fontSize: gem * 0.5, color: tier.glow }]}>{ROMAN[tier.sub]}</Text>
+        </View>
+      )}
       {tier?.gem && (
-        <View style={[styles.gem, { width: gem, height: gem, borderRadius: gem / 2, borderColor: tier.rings[0] }]}>
+        <View
+          style={[
+            styles.gem, { width: gem, height: gem, borderRadius: gem / 2, borderColor: tier.rings[0] },
+            // con insignia de subrango abajo a la derecha, la gema pasa arriba a la derecha
+            tier.sub && size >= 56 ? { bottom: undefined, top: -2 } : null
+          ]}
+        >
           <Icon name={(tier.badge ?? "mci:diamond-stone") as any} size={gem * 0.65} color={tier.glow} />
         </View>
       )}
@@ -126,5 +144,10 @@ const styles = StyleSheet.create({
   gem: {
     position: "absolute", right: -2, bottom: -2, backgroundColor: colors.bg,
     borderWidth: 1.5, alignItems: "center", justifyContent: "center"
-  }
+  },
+  subBadge: {
+    position: "absolute", right: -2, bottom: -2, backgroundColor: colors.bg, paddingHorizontal: 3,
+    borderWidth: 1.5, alignItems: "center", justifyContent: "center"
+  },
+  subText: { fontWeight: "900", letterSpacing: 0.5 }
 });

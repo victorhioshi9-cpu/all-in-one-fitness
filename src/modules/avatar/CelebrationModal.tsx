@@ -1,4 +1,4 @@
-/** CelebrationModal.tsx - Celebraciones en cola: marco nuevo, subida de nivel y retos completados. */
+/** CelebrationModal.tsx - Celebraciones en cola: rango, marco nuevo, subida de nivel y retos completados. */
 import React, { useEffect } from "react";
 import { Modal, View, Text, Pressable, Vibration, StyleSheet } from "react-native";
 import { colors, radius, spacing } from "@/theme/colors";
@@ -8,6 +8,7 @@ import { useSettingsStore } from "@/store/settingsStore";
 import { AvatarFrame } from "./AvatarFrame";
 import { useAvatarStore } from "./avatarStore";
 import { tierById } from "./frames";
+import { rankLookForIndex, RANK_NAMES, mainOf } from "./ranks";
 import { eventById } from "./events";
 
 export const CelebrationModal: React.FC = () => {
@@ -39,6 +40,17 @@ export const CelebrationModal: React.FC = () => {
     sub = `${days} días de constancia. ¡Sigue así!`;
     cta = "Lucirlo";
     visual = <AvatarFrame size={150} uri={uri} tier={tier} initial={initial} />;
+  } else if (ev.type === "rank") {
+    const look = rankLookForIndex(ev.index);
+    const newMain = ev.index % 3 === 0; // escalón III = entras a un rango principal nuevo
+    border = look.rings[0];
+    kicker = newMain ? "¡NUEVO RANGO!" : "¡SUBISTE DE ESCALÓN!";
+    big = look.label.toUpperCase();
+    sub = newMain
+      ? `Desbloqueaste el marco ${RANK_NAMES[mainOf(ev.index)]}. ¡Es tuyo para siempre!`
+      : `${xp.toLocaleString("es-PE")} XP acumulada. Tu rango nunca baja.`;
+    cta = "Lucirlo";
+    visual = <AvatarFrame size={150} uri={uri} tier={look} initial={initial} />;
   } else if (ev.type === "event") {
     const e = eventById(ev.id);
     if (!e) { dismiss(); return null; }
@@ -79,11 +91,11 @@ export const CelebrationModal: React.FC = () => {
           <Text style={styles.sub}>{sub}</Text>
           <Pressable
             style={styles.primary}
-            onPress={() => { if (ev.type === "frame") selectFrame("auto"); else if (ev.type === "event") selectFrame(ev.id); dismiss(); }}
+            onPress={() => { if (ev.type === "frame" || ev.type === "rank") selectFrame("auto"); else if (ev.type === "event") selectFrame(ev.id); dismiss(); }}
           >
             <Text style={styles.primaryText}>{cta}</Text>
           </Pressable>
-          {(ev.type === "frame" || ev.type === "event") && (
+          {(ev.type === "frame" || ev.type === "event" || ev.type === "rank") && (
             <Pressable onPress={dismiss} hitSlop={10}>
               <Text style={styles.secondary}>Cerrar</Text>
             </Pressable>

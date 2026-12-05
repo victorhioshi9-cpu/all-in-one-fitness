@@ -12,8 +12,12 @@ import { openDatabase, queryAsync, execAsync } from "@/modules/persistence/db";
 import { getSupabase } from "./supabaseClient";
 import { getCachedDeviceId } from "./deviceIdentity";
 import { localColumns } from "./syncService";
+import { sanitizeAvatarForBackup, mergeAvatarProgress } from "@/modules/avatar/progressMerge";
 
-export const BACKUP_ASYNC_KEYS = ["aio_settings", "aio_achievements_v1", "aio_voice_enabled"];
+/** Progreso del perfil (XP, rango, retos cobrados, marcos y títulos). La foto NO se respalda (ruta local). */
+export const AVATAR_KEY = "aio_avatar_v1";
+
+export const BACKUP_ASYNC_KEYS = ["aio_settings", "aio_achievements_v1", "aio_voice_enabled", AVATAR_KEY];
 
 export const BACKUP_SQL_TABLES: { table: string; where?: string }[] = [
   { table: "user_settings" },
@@ -40,7 +44,7 @@ export async function collectState(): Promise<AppState> {
   const asyncStorage: Record<string, string> = {};
   for (const key of BACKUP_ASYNC_KEYS) {
     const v = await AsyncStorage.getItem(key);
-    if (v !== null) asyncStorage[key] = v;
+    if (v !== null) asyncStorage[key] = key === AVATAR_KEY ? sanitizeAvatarForBackup(v) : v;
   }
   const tables: Record<string, any[]> = {};
   for (const { table, where } of BACKUP_SQL_TABLES) {
@@ -101,7 +105,12 @@ export async function restoreAppState(): Promise<StateRestoreResult> {
   if (!state || state.version !== 1) return { restored: false, tables: 0, rows: 0, skipped: 0 };
 
   // 1) AsyncStorage (solo claves de la lista blanca)
-  const pairs = Object.entries(state.asyncStorage ?? {}).filter(([k]) => BACKUP_ASYNC_KEYS.includes(k));
+  let pairs = Object.entries(state.asyncStorage ?? {}).filter(([k]) => BACKUP_ASYNC_KEYS.includes(k)) as [string, string][];
+  // El progreso del perfil se FUSIONA con el local (máximos y uniones): restaurar nunca lo hace retroceder.
+  if (pairs.some(([k]) => k === AVATAR_KEY)) {
+    const localAvatar = await AsyncStorage.getItem(AVATAR_KEY);
+    pairs = pairs.map(([k, v]) => (k === AVATAR_KEY ? [k, mergeAvatarProgress(localAvatar, v)] : [k, v]) as [string, string]);
+  }
   if (pairs.length > 0) await AsyncStorage.multiSet(pairs as [string, string][]);
 
   // 2) Tablas SQLite
@@ -135,6 +144,13 @@ export async function restoreAppState(): Promise<StateRestoreResult> {
     await useSettingsStore.getState().loadFromStorage();
   } catch (e) {
     console.warn("[stateBackup] no se pudo recargar settingsStore:", e);
+  }
+  // ...y el progreso del perfil (rango, XP, marcos) para que se vea al instante
+  try {
+    const { useAvatarStore } = require("@/modules/avatar/avatarStore");
+    await useAvatarStore.getState().load();
+  } catch (e) {
+    console.warn("[stateBackup] no se pudo recargar avatarStore:", e);
   }
   return { restored: true, tables, rows, skipped };
 }

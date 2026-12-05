@@ -6,8 +6,9 @@ import { useSettingsStore } from "@/store/settingsStore";
 import { useStats } from "@/modules/stats/useStats";
 import { Icon } from "@/components/Icon";
 import { AvatarFrame } from "./AvatarFrame";
-import { useAvatarStore, useActiveFrame, useActiveTitle, useLevel } from "./avatarStore";
-import { FRAME_TIERS, nextTier } from "./frames";
+import { useAvatarStore, useActiveFrame, useActiveTitle, useLevel, useRank } from "./avatarStore";
+import { FRAME_TIERS } from "./frames";
+import { RANK_NAMES, RANK_XP, rankLook, isMainUnlocked, mainOf } from "./ranks";
 import { TITLES } from "./titles";
 import { EVENT_FRAMES, evaluateEvents } from "./events";
 import { ShareProfileModal } from "./ShareProfileModal";
@@ -18,6 +19,7 @@ export const ProfileHeaderCard: React.FC = () => {
   const { photoUri, tenureDays, selectedFrame, titleIds, selectedTitle, eventFrames,
     setPhotoFromUri, removePhoto, syncFromStats, selectFrame, selectTitle, loaded } = useAvatarStore();
   const lv = useLevel();
+  const rank = useRank();
   const active = useActiveFrame();
   const title = useActiveTitle();
   const { bundle } = useStats();
@@ -46,10 +48,6 @@ export const ProfileHeaderCard: React.FC = () => {
     Alert.alert("Foto de perfil", "Elige de dónde tomar tu foto", buttons);
   };
 
-  const nxt = nextTier(tenureDays);
-  const prevMin = [...FRAME_TIERS].reverse().find((t) => tenureDays >= t.minDays)?.minDays ?? 0;
-  const pct = nxt ? Math.min(100, Math.max(0, ((tenureDays - prevMin) / (nxt.tier.minDays - prevMin)) * 100)) : 100;
-
   return (
     <View style={styles.card}>
       <View style={styles.top}>
@@ -63,11 +61,13 @@ export const ProfileHeaderCard: React.FC = () => {
           <Text style={styles.lvlLine}>Nivel {lv.level} · {lv.xp.toLocaleString("es-PE")} XP</Text>
           <View style={styles.barBg}><View style={[styles.barFill, { width: `${lv.pct * 100}%`, backgroundColor: colors.ember }]} /></View>
           <Text style={styles.sub}>
-            {active ? `Marco ${active.label}` : "Sin marco todavía"} · {tenureDays} {tenureDays === 1 ? "día" : "días"} de constancia
+            Rango {rank.name} · {tenureDays} {tenureDays === 1 ? "día" : "días"} de constancia
           </Text>
-          <View style={styles.barBg}><View style={[styles.barFill, { width: `${pct}%` }]} /></View>
+          <View style={styles.barBg}><View style={[styles.barFill, { width: `${rank.pct * 100}%` }]} /></View>
           <Text style={styles.hint}>
-            {nxt ? `${nxt.remaining} ${nxt.remaining === 1 ? "día" : "días"} para ${nxt.tier.label}` : "¡Marco máximo conseguido!"}
+            {rank.isMax || rank.toNext === null
+              ? "¡Rango máximo: Titán I!"
+              : `${rank.toNext.toLocaleString("es-PE")} XP para ${rank.nextName}`}
           </Text>
         </View>
       </View>
@@ -78,21 +78,21 @@ export const ProfileHeaderCard: React.FC = () => {
           <AvatarFrame size={44} uri={photoUri} tier={null} initial={name ? name.trim().charAt(0).toUpperCase() : undefined} />
           <Text style={[styles.slotText, selectedFrame === "none" && styles.slotTextOn]}>Ninguno</Text>
         </Pressable>
-        {FRAME_TIERS.map((t) => {
-          const unlocked = tenureDays >= t.minDays;
-          const on = selectedFrame === t.id || (selectedFrame === "auto" && active?.id === t.id);
+        {RANK_NAMES.map((rankLabel, m) => {
+          const unlocked = isMainUnlocked(m, rank.index);
+          const look = rankLook(m);
+          const on = selectedFrame === look.id || (selectedFrame === "auto" && mainOf(rank.index) === m);
+          const need = RANK_XP[m * 3];
           return (
             <Pressable
-              key={t.id}
+              key={look.id}
               style={[styles.slot, !unlocked && { opacity: 0.35 }]}
               onPress={() => unlocked
-                ? selectFrame(t.id)
-                : Alert.alert(t.label, `Se desbloquea con ${t.minDays} días de constancia (te faltan ${t.minDays - tenureDays}).`)}
+                ? selectFrame(look.id)
+                : Alert.alert(rankLabel, `Se desbloquea al llegar a ${rankLabel} III (${need.toLocaleString("es-PE")} XP). Te faltan ${Math.max(0, need - lv.xp).toLocaleString("es-PE")} XP.`)}
             >
-              <AvatarFrame size={44} animate={false} uri={photoUri} tier={t} initial={name ? name.trim().charAt(0).toUpperCase() : undefined} />
-              <Text style={[styles.slotText, on && styles.slotTextOn]} numberOfLines={1}>
-                {t.id === "platinum" ? "Platino" : t.label}
-              </Text>
+              <AvatarFrame size={44} animate={false} uri={photoUri} tier={look} initial={name ? name.trim().charAt(0).toUpperCase() : undefined} />
+              <Text style={[styles.slotText, on && styles.slotTextOn]} numberOfLines={1}>{rankLabel}</Text>
             </Pressable>
           );
         })}
@@ -106,6 +106,28 @@ export const ProfileHeaderCard: React.FC = () => {
       <Pressable onPress={() => selectFrame("auto")}>
         <Text style={styles.auto}>{selectedFrame === "auto" ? "✓ Automático (el más alto)" : "Usar automático (el más alto)"}</Text>
       </Pressable>
+
+      <Text style={styles.sectionLabel}>MARCOS DE CONSTANCIA</Text>
+      <View style={styles.row}>
+        {FRAME_TIERS.map((t) => {
+          const unlocked = tenureDays >= t.minDays;
+          const on = selectedFrame === t.id || (selectedFrame === "auto" && active?.id === t.id);
+          return (
+            <Pressable
+              key={t.id}
+              style={[styles.slot, !unlocked && { opacity: 0.35 }]}
+              onPress={() => unlocked
+                ? selectFrame(t.id)
+                : Alert.alert(t.label, `Se desbloquea con ${t.minDays} días de constancia (te faltan ${t.minDays - tenureDays}).`)}
+            >
+              <AvatarFrame size={44} animate={false} uri={photoUri} tier={t} initial={name ? name.trim().charAt(0).toUpperCase() : undefined} />
+              <Text style={[styles.slotText, on && styles.slotTextOn]} numberOfLines={1}>
+                {`${t.minDays} días`}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
       <Text style={styles.sectionLabel}>MARCOS ESPECIALES</Text>
       {events.filter((r) => r.done || r.active || r.def.kind === "milestone").map((r) => (
@@ -144,7 +166,8 @@ export const ProfileHeaderCard: React.FC = () => {
         <Text style={styles.shareText}>Compartir mi perfil</Text>
       </Pressable>
       <ShareProfileModal visible={shareOpen} onClose={() => setShareOpen(false)} snapshot={bundle?.snapshot} />
-      <Text style={styles.rule}>Constancia = días entrenando sin parar más de 7 días seguidos.</Text>
+      <Text style={styles.rule}>Rango = XP acumulada: sube con todo lo que haces (incluidos tus ejercicios libres) y nunca baja.</Text>
+      <Text style={styles.rule}>Constancia = días entrenando sin parar más de 7 días seguidos (marcos de constancia).</Text>
     </View>
   );
 };
