@@ -96,5 +96,17 @@ eq("días", [...sum.days].sort(), ["2026-12-01", "2026-12-03"]);
 eq("fuerza no genera día libre", sum.days.has("2026-12-04"), false);
 eq("vacío", summarizeFree([]).xpTotal, 0);
 
+// ---------------- reparto por atributo (fase 3) ----------------
+const byAttr = summarizeFree([
+  { day: "2026-12-01", metric: "duration", minutes: 100, effort: "intenso", attribute: "fuerza" },     // 140 XP
+  { day: "2026-12-01", metric: "duration", minutes: 60, effort: "moderado", attribute: "movilidad" },  //  60 XP → 200 → tope 150 (×0,75)
+  { day: "2026-12-02", metric: "duration", minutes: 30, effort: "moderado" },                          //  30 XP sin atributo → resistencia
+  { day: "2026-12-02", metric: "strength", sets: 3, reps: 10, weightKg: 40, effort: "moderado", attribute: "fuerza" }
+]);
+eq("atributos: tope diario repartido proporcionalmente", [byAttr.xpByAttr.fuerza, byAttr.xpByAttr.movilidad], [105, 45]);
+eq("atributos: sin atributo = resistencia", byAttr.xpByAttr.resistencia, 30);
+eq("atributos: la suma coincide con el XP libre total", byAttr.xpByAttr.fuerza + byAttr.xpByAttr.movilidad + byAttr.xpByAttr.resistencia, byAttr.xpTotal);
+eq("atributos: vacío", summarizeFree([]).xpByAttr, { fuerza: 0, resistencia: 0, movilidad: 0 });
+
 console.log(`\n${pass} pruebas OK, ${fail} fallaron`);
 if (fail > 0) process.exit(1);

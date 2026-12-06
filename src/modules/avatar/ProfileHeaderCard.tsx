@@ -9,6 +9,7 @@ import { AvatarFrame } from "./AvatarFrame";
 import { useAvatarStore, useActiveFrame, useActiveTitle, useLevel, useRank } from "./avatarStore";
 import { FRAME_TIERS } from "./frames";
 import { RANK_NAMES, RANK_XP, rankLook, isMainUnlocked, mainOf } from "./ranks";
+import { AttributesRow } from "./AttributesRow";
 import { TITLES } from "./titles";
 import { EVENT_FRAMES, evaluateEvents } from "./events";
 import { ShareProfileModal } from "./ShareProfileModal";
@@ -71,6 +72,9 @@ export const ProfileHeaderCard: React.FC = () => {
           </Text>
         </View>
       </View>
+
+      <Text style={styles.sectionLabel}>ATRIBUTOS</Text>
+      <AttributesRow />
 
       <Text style={styles.sectionLabel}>MIS MARCOS</Text>
       <View style={styles.row}>

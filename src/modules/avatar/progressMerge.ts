@@ -59,6 +59,11 @@ export function mergeAvatarProgress(localRaw: string | null, remoteRaw: string):
     celebratedLevel: Math.max(num(l.celebratedLevel), num(r.celebratedLevel)),
     celebratedRank: Math.max(num(l.celebratedRank, -1), num(r.celebratedRank, -1)),
     rankPeak: Math.max(num(l.rankPeak), num(r.rankPeak)),
+    attrPoints: {
+      fuerza: Math.max(num(l.attrPoints?.fuerza), num(r.attrPoints?.fuerza)),
+      resistencia: Math.max(num(l.attrPoints?.resistencia), num(r.attrPoints?.resistencia)),
+      disciplina: Math.max(num(l.attrPoints?.disciplina), num(r.attrPoints?.disciplina))
+    },
     xpPeak,
     xp: xpPeak,
     bonusXp: Math.max(num(l.bonusXp), num(r.bonusXp), claimedSum),

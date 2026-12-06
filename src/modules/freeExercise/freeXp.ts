@@ -12,7 +12,7 @@
  *    por un dato escrito de más, sin castigar nunca al usuario).
  *  - Cuenta como "día entrenado" si ese día suma ≥ 10 min equivalentes (misión chispa).
  */
-import type { FreeEffort, FreeMetric } from "./types";
+import type { FreeAttribute, FreeEffort, FreeMetric } from "./types";
 
 export const FREE_RULES = {
   minutesCapPerEntry: 180,
@@ -84,6 +84,8 @@ export function previewXp(a: XpInput): { xp: number; detail: string } {
 export interface FreeDayRow extends XpInput {
   /** 'YYYY-MM-DD' en hora local (lo calcula quien llama). */
   day: string;
+  /** Atributo que el usuario indicó (si falta, se cuenta como resistencia). */
+  attribute?: FreeAttribute | null;
 }
 
 export interface FreeSummary {
@@ -93,27 +95,41 @@ export interface FreeSummary {
   minutesByDay: Record<string, number>;
   /** Días que cuentan como entrenados (≥ 10 min equivalentes). */
   days: Set<string>;
+  /** XP libre repartido por atributo (el tope diario se aplica de forma proporcional). */
+  xpByAttr: { fuerza: number; resistencia: number; movilidad: number };
 }
 
 export function summarizeFree(rows: FreeDayRow[]): FreeSummary {
   const rawXp: Record<string, number> = {};
+  const rawAttr: Record<string, { fuerza: number; resistencia: number; movilidad: number }> = {};
   const minutesByDay: Record<string, number> = {};
   for (const r of rows) {
     if (r.metric === "strength") continue;
     const m = minutesEquivalent(r);
     if (m <= 0) continue;
+    const x = entryXp(r);
     minutesByDay[r.day] = (minutesByDay[r.day] ?? 0) + m;
-    rawXp[r.day] = (rawXp[r.day] ?? 0) + entryXp(r);
+    rawXp[r.day] = (rawXp[r.day] ?? 0) + x;
+    const a: FreeAttribute = r.attribute === "fuerza" || r.attribute === "movilidad" ? r.attribute : "resistencia";
+    const d = (rawAttr[r.day] ??= { fuerza: 0, resistencia: 0, movilidad: 0 });
+    d[a] += x;
   }
   const xpByDay: Record<string, number> = {};
+  const xpByAttrF = { fuerza: 0, resistencia: 0, movilidad: 0 };
   let xpTotal = 0;
   const days = new Set<string>();
   for (const day of Object.keys(rawXp)) {
     const capped = Math.min(rawXp[day], FREE_RULES.dailyXpCap);
     xpByDay[day] = capped;
     xpTotal += capped;
+    // Si ese día pasó el tope, cada atributo conserva su parte proporcional.
+    const factor = rawXp[day] > 0 ? capped / rawXp[day] : 0;
+    for (const k of ["fuerza", "resistencia", "movilidad"] as const) xpByAttrF[k] += rawAttr[day][k] * factor;
     minutesByDay[day] = Math.round(minutesByDay[day]);
     if (minutesByDay[day] >= FREE_RULES.dayThresholdMin) days.add(day);
   }
-  return { xpTotal, xpByDay, minutesByDay, days };
+  const xpByAttr = {
+    fuerza: Math.round(xpByAttrF.fuerza), resistencia: Math.round(xpByAttrF.resistencia), movilidad: Math.round(xpByAttrF.movilidad)
+  };
+  return { xpTotal, xpByDay, minutesByDay, days, xpByAttr };
 }

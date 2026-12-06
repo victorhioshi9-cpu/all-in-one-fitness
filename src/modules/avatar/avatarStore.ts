@@ -16,6 +16,11 @@ import {
   rankIndexForXp, rankInfo, rankLook, rankLookForIndex, mainFromFrameId, isMainUnlocked, mainOf, type RankInfo
 } from "./ranks";
 import { evaluateChallenges, PERFECT_WEEK_XP } from "./challenges";
+import {
+  ATTRS, ZERO_ATTRS, attrLevel, computeAttributePoints, maxAttrs,
+  type AttrDef, type AttrLevel, type AttrPoints
+} from "./attributes";
+import { activeMinutes, claimableTiers, isBusyKey, pruneBusyKeys, shiftDay } from "./dailyMission";
 
 const KEY = "aio_avatar_v1";
 
@@ -51,6 +56,8 @@ interface Persisted {
   rankPeak: number;
   /** Escalón de rango ya celebrado (-1 = nunca sincronizado: la primera vez se guarda sin celebrar). */
   celebratedRank: number;
+  /** Puntos de los atributos RPG (Fuerza / Resistencia / Disciplina). Solo avanzan: guardan el máximo. */
+  attrPoints: AttrPoints;
 }
 
 interface AvatarState extends Persisted {
@@ -71,7 +78,7 @@ const save = (s: Persisted) => {
     photoUri: s.photoUri, tenureDays: s.tenureDays, selectedFrame: s.selectedFrame, eventFrames: s.eventFrames,
     titleIds: s.titleIds, selectedTitle: s.selectedTitle, celebratedDays: s.celebratedDays,
     xp: s.xp, bonusXp: s.bonusXp, claimed: s.claimed, celebratedLevel: s.celebratedLevel,
-    xpPeak: s.xpPeak, rankPeak: s.rankPeak, celebratedRank: s.celebratedRank
+    xpPeak: s.xpPeak, rankPeak: s.rankPeak, celebratedRank: s.celebratedRank, attrPoints: s.attrPoints
   })).catch(() => {});
 };
 
@@ -103,7 +110,29 @@ function runSync(set: SetFn, get: () => AvatarState, snapshot: Snapshot, today: 
       claimed[pk] = PERFECT_WEEK_XP; bonus += PERFECT_WEEK_XP;
       events.push({ type: "challenge", label: "¡Semana perfecta!", xp: PERFECT_WEEK_XP });
     }
+
+    // --- Misión del día ("modo día ocupado"): Chispa 10 min · Normal 30 · Overdrive 60.
+    // Se cobra sola, una vez por nivel y día (hoy y ayer, por si entrenaste tarde). Sin castigo si no llegas.
+    for (const day of [shiftDay(today, -1), today]) {
+      const mins = activeMinutes(snapshot.setsByDay?.[day], snapshot.freeMinutesByDay?.[day]);
+      for (const c of claimableTiers(mins, day, claimed)) { claimed[c.key] = c.tier.xp; bonus += c.tier.xp; }
+    }
+    // Mantiene pequeño el mapa: las misiones del día de hace más de una semana ya no se pueden volver a cobrar.
+    const kept = pruneBusyKeys(claimed, today);
+    for (const k of Object.keys(claimed)) if (!(k in kept)) delete claimed[k];
+
     const perfectWeeks = Object.keys(claimed).filter((k) => k.endsWith(":perfect")).length;
+    const challengesDone = Object.keys(claimed).filter((k) => !k.endsWith(":perfect") && !isBusyKey(k)).length;
+
+    // --- Atributos RPG: solo avanzan (máximo entre lo guardado y lo calculado) ---
+    const attrPoints = maxAttrs(
+      st.attrPoints,
+      computeAttributePoints({
+        totalSets: snapshot.totalSets, totalVolume: snapshot.totalVolume, steps: snapshot.steps,
+        trainingDays: snapshot.trainingDays.size, bestStreak: snapshot.streak.best,
+        perfectWeeks, challengesDone, free: snapshot.freeByAttr
+      })
+    );
 
     // --- Títulos, XP y nivel ---
     const titleIds = Array.from(new Set([...st.titleIds, ...unlockedTitleIds(snapshot, tenure, { perfectWeeks })]));
@@ -145,7 +174,7 @@ function runSync(set: SetFn, get: () => AvatarState, snapshot: Snapshot, today: 
 
     set({
       tenureDays: tenure, eventFrames, titleIds, xp, bonusXp: bonus, claimed, celebratedLevel, queue,
-      xpPeak: xp, rankPeak: rankIdx, celebratedRank
+      xpPeak: xp, rankPeak: rankIdx, celebratedRank, attrPoints
     });
     save(get());
 }
@@ -153,7 +182,7 @@ function runSync(set: SetFn, get: () => AvatarState, snapshot: Snapshot, today: 
 export const useAvatarStore = create<AvatarState>((set, get) => ({
   photoUri: null, tenureDays: 0, selectedFrame: "auto", eventFrames: [],
   titleIds: ["recluta"], selectedTitle: "auto", celebratedDays: 0,
-  xp: 0, bonusXp: 0, claimed: {}, celebratedLevel: 0, xpPeak: 0, rankPeak: 0, celebratedRank: -1,
+  xp: 0, bonusXp: 0, claimed: {}, celebratedLevel: 0, xpPeak: 0, rankPeak: 0, celebratedRank: -1, attrPoints: { ...ZERO_ATTRS },
   loaded: false, queue: [],
 
   load: async () => {
@@ -181,7 +210,8 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
           celebratedLevel: p.celebratedLevel ?? 0,
           xpPeak: Math.max(p.xpPeak ?? 0, p.xp ?? 0), // guardados antiguos: su XP actual es su pico
           rankPeak: Math.max(p.rankPeak ?? 0, rankIndexForXp(Math.max(p.xpPeak ?? 0, p.xp ?? 0))),
-          celebratedRank: p.celebratedRank ?? -1
+          celebratedRank: p.celebratedRank ?? -1,
+          attrPoints: maxAttrs(ZERO_ATTRS, p.attrPoints)
         });
       }
     } catch { /* ignorar */ }
@@ -257,6 +287,14 @@ export function useActiveFrame(): FrameLook | null {
   const events = useAvatarStore((s) => s.eventFrames);
   const peak = useAvatarStore((s) => s.rankPeak);
   return resolveActiveFrame(sel, days, events, peak);
+}
+
+export interface AttrInfo extends AttrLevel { def: AttrDef }
+
+/** Los tres atributos RPG con su nivel y progreso. */
+export function useAttributes(): AttrInfo[] {
+  const pts = useAvatarStore((s) => s.attrPoints);
+  return ATTRS.map((def) => ({ def, ...attrLevel(pts[def.id]) }));
 }
 
 /** Rango actual (nunca menor que el más alto alcanzado). */

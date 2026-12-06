@@ -36,6 +36,7 @@ export function buildSnapshot(
     best1rm: Math.max(0, ...sets.map((s) => s.est_1rm_kg ?? 0)),
     steps, sleepH, protein, proteinTarget, setsByDay, musclesByDay,
     freeXp: free?.xpTotal ?? 0,
-    freeMinutesByDay: free?.minutesByDay
+    freeMinutesByDay: free?.minutesByDay,
+    freeByAttr: free?.xpByAttr
   };
 }

@@ -33,6 +33,8 @@ export interface Snapshot {
   freeXp?: number;
   /** Minutos equivalentes de ejercicios libres por día. */
   freeMinutesByDay?: Record<string, number>;
+  /** XP libre por atributo (fuerza / resistencia / movilidad) para los atributos RPG. */
+  freeByAttr?: { fuerza: number; resistencia: number; movilidad: number };
 }
 
 export interface AchievementDef {

@@ -7,6 +7,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { View, Text, TextInput, ScrollView, Pressable, StyleSheet, Alert } from "react-native";
+import { useRoute } from "@react-navigation/native";
 import { colors, spacing, radius } from "@/theme/colors";
 import { Card, Chip, PrimaryButton, SectionHeader } from "@/components/ui";
 import { Icon } from "@/components/Icon";
@@ -79,6 +80,18 @@ export const FreeExerciseScreen: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "err" | "info"; text: string } | null>(null);
   const [showFormula, setShowFormula] = useState(false);
+
+  // Una misión rápida (Inicio) abre esta pantalla con los datos ya rellenos: basta tocar Guardar.
+  const route = useRoute<any>();
+  const prefill = route.params?.prefill;
+  useEffect(() => {
+    if (!prefill) return;
+    setName(prefill.name ?? ""); setMetric(prefill.metric ?? "duration");
+    setMinutes(str(prefill.minutes)); setSets(str(prefill.sets)); setReps(str(prefill.reps)); setWeight(str(prefill.weightKg));
+    setDistance(""); setRounds("");
+    setEffort(prefill.effort ?? "moderado"); setAttribute(prefill.attribute ?? null);
+    setMessage({ kind: "info", text: `Cargué "${prefill.name}". Ajusta lo que quieras y toca Guardar.` });
+  }, [prefill]);
 
   const reload = useCallback(async () => {
     try {

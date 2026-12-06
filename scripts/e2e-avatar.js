@@ -68,7 +68,8 @@ const tick = () => new Promise((r) => setTimeout(r, 15));
 const KEY = "aio_avatar_v1";
 
 (async () => {
-  const { useAvatarStore: S, resolveActiveFrame } = load("src/modules/avatar/avatarStore.ts");
+  const { useAvatarStore: S, resolveActiveFrame, useAttributes } = load("src/modules/avatar/avatarStore.ts");
+  const AT = load("src/modules/avatar/attributes.ts");
   const R = load("src/modules/avatar/ranks.ts");
   const snapMod = load("src/modules/stats/snapshot.ts");
   const { derivedXp } = load("src/modules/avatar/xp.ts");
@@ -156,7 +157,7 @@ const KEY = "aio_avatar_v1";
   ok("7 guardado corrupto no rompe la app", S.getState().loaded === true);
 
   // ===== 8) Respaldo: sin foto, con progreso =====
-  mem.set(KEY, JSON.stringify({ photoUri: "file:///doc/existe.jpg", tenureDays: 3, selectedFrame: "rank_plata", xp: 6000, xpPeak: 6000, rankPeak: 9, celebratedRank: 9, bonusXp: 400, claimed: { "2026-11-23:perfect": 200 }, eventFrames: [], titleIds: [], celebratedLevel: 11 }));
+  mem.set(KEY, JSON.stringify({ photoUri: "file:///doc/existe.jpg", tenureDays: 3, selectedFrame: "rank_plata", xp: 6000, xpPeak: 6000, rankPeak: 9, celebratedRank: 9, bonusXp: 400, claimed: { "2026-11-23:perfect": 200 }, eventFrames: [], titleIds: [], celebratedLevel: 11, attrPoints: { fuerza: 700, resistencia: 120, disciplina: 340 } }));
   ok("8 el progreso del perfil está en la lista de respaldo", backup.BACKUP_ASYNC_KEYS.includes(KEY));
   const collected = await backup.collectState();
   const inBackup = JSON.parse(collected.asyncStorage[KEY]);
@@ -174,9 +175,10 @@ const KEY = "aio_avatar_v1";
   ok("9 el XP de retos cobrados vuelve", st.bonusXp === 400 && st.claimed["2026-11-23:perfect"] === 200);
   ok("9 la foto vieja NO se restaura", st.photoUri === null);
   ok("9 sin re-celebrar ascensos antiguos", st.celebratedRank === 9);
+  ok("9 los atributos vuelven", st.attrPoints.fuerza === 700 && st.attrPoints.resistencia === 120 && st.attrPoints.disciplina === 340, st.attrPoints);
 
   // ===== 10) Restaurar con progreso local MAYOR: nunca retrocede =====
-  mem.set(KEY, JSON.stringify({ photoUri: "file:///doc/existe.jpg", selectedFrame: "auto", xp: 9500, xpPeak: 9500, rankPeak: 10, celebratedRank: 10, bonusXp: 100, claimed: { "2026-12-01:log5": 100 }, eventFrames: ["x"], titleIds: ["t1"], celebratedLevel: 14 }));
+  mem.set(KEY, JSON.stringify({ photoUri: "file:///doc/existe.jpg", selectedFrame: "auto", xp: 9500, xpPeak: 9500, rankPeak: 10, celebratedRank: 10, bonusXp: 100, claimed: { "2026-12-01:log5": 100 }, eventFrames: ["x"], titleIds: ["t1"], celebratedLevel: 14, attrPoints: { fuerza: 900, resistencia: 50, disciplina: 100 } }));
   await S.getState().load();
   const r2 = await backup.restoreAppState();
   await tick();
@@ -185,6 +187,72 @@ const KEY = "aio_avatar_v1";
   ok("10 une retos cobrados de ambos lados", st.claimed["2026-12-01:log5"] === 100 && st.claimed["2026-11-23:perfect"] === 200);
   ok("10 bono ≥ suma de lo cobrado", st.bonusXp >= 300, st.bonusXp);
   ok("10 conserva su foto local", st.photoUri === "file:///doc/existe.jpg");
+  ok("10 atributos: máximo por atributo entre local y respaldo", st.attrPoints.fuerza === 900 && st.attrPoints.resistencia === 120 && st.attrPoints.disciplina === 340, st.attrPoints);
+
+  // ===== 11) MISIÓN DEL DÍA (modo día ocupado) =====
+  const fresh0 = () => { mem.set(KEY, JSON.stringify({ xp: 0, bonusXp: 0, claimed: {} })); return S.getState().load(); };
+  const mk = (days, sets, vol, best, extra = {}) => Object.assign(snap(days, sets, vol, best), extra);
+  const yesterday = "2026-12-04", before2 = "2026-12-03";
+  const busyKeys = () => Object.keys(S.getState().claimed).filter((k) => k.includes(":busy_")).sort();
+  await fresh0();
+  S.getState().syncFromStats(mk(5, 20, 3000, 2, { setsByDay: { [today]: 3 } }), today, false); // 7,5 min: aún no es Chispa
+  ok("11 7,5 min no cobra nada", busyKeys().length === 0, busyKeys());
+  const b0 = S.getState().bonusXp;
+  S.getState().syncFromStats(mk(5, 20, 3000, 2, { setsByDay: { [today]: 4 } }), today, false); // 10 min = Chispa
+  ok("11 10 min cobra Chispa (+5 XP)", S.getState().claimed[today + ":busy_chispa"] === 5 && S.getState().bonusXp === b0 + 5, [busyKeys(), S.getState().bonusXp - b0]);
+  S.getState().syncFromStats(mk(5, 20, 3000, 2, { setsByDay: { [today]: 4 } }), today, false);
+  ok("11 sincronizar de nuevo NO cobra dos veces", S.getState().bonusXp === b0 + 5);
+  S.getState().syncFromStats(mk(5, 20, 3000, 2, { setsByDay: { [today]: 4 }, freeMinutesByDay: { [today]: 25 } }), today, false); // 10 + 25 = 35 min → Normal
+  ok("11 los minutos de ejercicios libres también cuentan (35 min = Normal +10)", S.getState().claimed[today + ":busy_normal"] === 10 && S.getState().bonusXp === b0 + 15, S.getState().bonusXp - b0);
+  S.getState().syncFromStats(mk(5, 20, 3000, 2, { setsByDay: { [today]: 24 } }), today, false); // 60 min → Overdrive
+  ok("11 60 min cobra Overdrive (+20)", S.getState().claimed[today + ":busy_overdrive"] === 20 && S.getState().bonusXp === b0 + 35, S.getState().bonusXp - b0);
+  ok("11 los 3 niveles del día suman 35 XP", busyKeys().length === 3);
+  // si bajan los minutos (se borró un registro) lo cobrado NO se pierde
+  S.getState().syncFromStats(mk(5, 20, 3000, 2, { setsByDay: { [today]: 1 } }), today, false);
+  ok("11 lo ya cobrado no se pierde si bajan los minutos", S.getState().bonusXp === b0 + 35 && busyKeys().length === 3);
+
+  // ayer también cuenta (entrenaste tarde y abriste la app al día siguiente); antes de ayer, no
+  await fresh0();
+  S.getState().syncFromStats(mk(5, 20, 3000, 2, { setsByDay: { [yesterday]: 12, [before2]: 24 } }), today, false);
+  ok("11 ayer se cobra (Chispa + Normal)", S.getState().claimed[yesterday + ":busy_chispa"] === 5 && S.getState().claimed[yesterday + ":busy_normal"] === 10, busyKeys());
+  ok("11 antes de ayer NO se cobra", !busyKeys().some((k) => k.startsWith(before2)), busyKeys());
+
+  // poda: las misiones viejas se limpian, los retos semanales y semanas perfectas NO
+  mem.set(KEY, JSON.stringify({ xp: 500, xpPeak: 500, bonusXp: 360, claimed: { "2026-11-01:busy_chispa": 5, "2026-11-02:train4": 150, "2026-11-02:perfect": 200, "2026-12-01:busy_normal": 10 } }));
+  await S.getState().load();
+  const bBefore = S.getState().bonusXp;
+  S.getState().syncFromStats(mk(5, 20, 3000, 2), today, false);
+  const ck = S.getState().claimed;
+  ok("11 poda: quita la misión de hace > 7 días", ck["2026-11-01:busy_chispa"] === undefined);
+  ok("11 poda: conserva misión reciente, retos y semana perfecta", ck["2026-12-01:busy_normal"] === 10 && ck["2026-11-02:train4"] === 150 && ck["2026-11-02:perfect"] === 200, ck);
+  ok("11 podar no resta XP", S.getState().bonusXp >= bBefore, [S.getState().bonusXp, bBefore]);
+
+  // ===== 12) ATRIBUTOS RPG =====
+  await fresh0();
+  const stepsMap = { "2026-12-01": 8000, "2026-12-02": 12500, "2026-12-03": 90000 };   // 16 + 24 + 30 (tope diario)
+  S.getState().syncFromStats(mk(44, 300, 60000, 12, { steps: stepsMap, freeByAttr: { fuerza: 40, resistencia: 90, movilidad: 15 } }), today, false);
+  let ap = S.getState().attrPoints;
+  ok("12 fuerza = 2/serie + 1/500 kg + libres (600+120+40)", ap.fuerza === 760, ap);
+  ok("12 resistencia = pasos (con tope) + cardio libre (70+90)", ap.resistencia === 160, ap);
+  const cd = Object.keys(S.getState().claimed).filter((k) => !k.endsWith(":perfect") && !k.includes(":busy_")).length;
+  const pw = Object.keys(S.getState().claimed).filter((k) => k.endsWith(":perfect")).length;
+  ok("12 disciplina = días×20 + racha×5 + retos×10 + perfectas×60 + movilidad", ap.disciplina === 44 * 20 + 12 * 5 + cd * 10 + pw * 60 + 15, [ap.disciplina, cd, pw]);
+  const attrs = useAttributes();
+  ok("12 useAttributes devuelve los 3 con nivel", attrs.length === 3 && attrs[0].def.id === "fuerza" && attrs[0].level === AT.attrLevel(760).level, attrs.map((a) => [a.def.id, a.level]));
+  // NUNCA bajan aunque se borren datos
+  const peakAttrs = { ...S.getState().attrPoints };
+  S.getState().syncFromStats(mk(2, 10, 500, 1, { steps: {}, freeByAttr: { fuerza: 0, resistencia: 0, movilidad: 0 } }), today, false);
+  ap = S.getState().attrPoints;
+  ok("12 los atributos no bajan si se borran datos", ap.fuerza >= peakAttrs.fuerza && ap.resistencia >= peakAttrs.resistencia && ap.disciplina >= peakAttrs.disciplina, [peakAttrs, ap]);
+  ok("12 y siguen subiendo cuando hay más", (() => { S.getState().syncFromStats(mk(44, 400, 90000, 12, { steps: stepsMap }), today, false); return S.getState().attrPoints.fuerza > peakAttrs.fuerza; })());
+  await tick();
+  ok("12 se persisten", JSON.parse(mem.get(KEY)).attrPoints.fuerza === S.getState().attrPoints.fuerza);
+  // guardado antiguo (sin attrPoints) no rompe
+  mem.set(KEY, JSON.stringify({ xp: 100, claimed: {} }));
+  await S.getState().load();
+  ok("12 guardado antiguo: atributos en cero sin romper", JSON.stringify(S.getState().attrPoints) === JSON.stringify({ fuerza: 0, resistencia: 0, disciplina: 0 }));
+  S.getState().syncFromStats(mk(3, 30, 1000, 2), today, false);
+  ok("12 guardado antiguo: la primera sincronización los calcula", S.getState().attrPoints.fuerza === 60 + 2, S.getState().attrPoints);
 
   console.log(`\n${pass} comprobaciones OK, ${fail} fallaron`);
   process.exit(fail ? 1 : 0);

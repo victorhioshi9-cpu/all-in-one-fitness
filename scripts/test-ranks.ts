@@ -104,5 +104,12 @@ const legacy = JSON.stringify({ photoUri: null, tenureDays: 3, selectedFrame: "a
 const ml = JSON.parse(mergeAvatarProgress(legacy, remote));
 eq("compat: guardado antiguo + respaldo nuevo", [ml.xpPeak, ml.rankPeak, ml.celebratedRank], [6000, 9, 9]);
 
+// ---------------- atributos en la fusión ----------------
+const la = JSON.stringify({ xp: 10, attrPoints: { fuerza: 500, resistencia: 10, disciplina: 0 } });
+const ra = JSON.stringify({ xp: 10, attrPoints: { fuerza: 100, resistencia: 90, disciplina: 50 } });
+eq("fusión de atributos: máximo por atributo", JSON.parse(mergeAvatarProgress(la, ra)).attrPoints, { fuerza: 500, resistencia: 90, disciplina: 50 });
+eq("fusión: respaldo antiguo sin atributos no los borra", JSON.parse(mergeAvatarProgress(la, JSON.stringify({ xp: 5 }))).attrPoints, { fuerza: 500, resistencia: 10, disciplina: 0 });
+eq("fusión: local antiguo sin atributos toma los del respaldo", JSON.parse(mergeAvatarProgress(JSON.stringify({ xp: 5 }), ra)).attrPoints, { fuerza: 100, resistencia: 90, disciplina: 50 });
+
 console.log(`\n${pass} pruebas OK, ${fail} fallaron`);
 if (fail > 0) process.exit(1);

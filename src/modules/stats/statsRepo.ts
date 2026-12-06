@@ -100,7 +100,7 @@ async function loadDbData(daysBack: number) {
   const freeRows = await loadFreeStatRows();
   const free = summarizeFree(freeRows.map((r) => ({
     day: dayKey(r.performed_at), metric: r.metric, minutes: r.minutes, distanceKm: r.distance_km,
-    rounds: r.rounds, effort: r.effort, rpe: r.rpe
+    rounds: r.rounds, effort: r.effort, rpe: r.rpe, attribute: r.attribute
   })));
   return { sets, protein, weightDb, free };
 }
