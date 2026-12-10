@@ -1,317 +1,307 @@
 /**
- * ScaleScreen.tsx
+ * ScaleScreen.tsx - Báscula Xiaomi S400 por Bluetooth (v0.11.3, reescrita).
  * ----------------------------------------------------------------------------
- * Pantalla de conexión a la báscula Xiaomi S400 por Bluetooth.
+ * ANTES: intentaba CONECTARSE por GATT y hacer un "handshake" (escribir en la
+ * característica 0x0019). La S400 no funciona así: la báscula rechaza esas escrituras
+ * ("Characteristic … write failed").
+ * AHORA: escucha pasiva de los anuncios cifrados de la báscula (MiBeacon) y los
+ * descifra con la clave BLE KEY de 32 caracteres. No hace falta emparejar ni conectar.
  *
- * Flujo:
- * 1. Usuario pega el token BLE de la báscula (se guarda cifrado en el teléfono)
- * 2. App valida el token
- * 3. App escanea y conecta a la S400 por Bluetooth
- * 4. Usuario se sube a la báscula
- * 5. App muestra peso en tiempo real + composición corporal completa
+ * La báscula transmite SOLO peso, pulso e impedancia. El % de grasa, agua, músculo y
+ * hueso se ESTIMAN aquí con fórmulas abiertas (ver bodyEstimate.ts); no coinciden
+ * necesariamente con las de Mi Home.
  */
-
-import React, { useState, useEffect, useRef, useCallback } from "react";
-import { View, Text, StyleSheet, Pressable, TextInput, ScrollView, ActivityIndicator, Alert, AppState, PermissionsAndroid, Platform } from "react-native";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import {
+  View, Text, StyleSheet, Pressable, TextInput, ScrollView, ActivityIndicator, Alert, PermissionsAndroid, Platform, Share
+} from "react-native";
 import { BleManager, State as BluetoothState } from "react-native-ble-plx";
-import { colors, spacing, radius } from "@/theme/colors";
 import * as SecureStore from "expo-secure-store";
-import { findScale, connectAndAuth, subscribeToData, disconnect, type S400Connection } from "./s400Auth";
-import { parseLiveFrame, parseFinalFrame, type S400Event, type S400BodyComposition } from "./s400Parser";
+import { colors, spacing, radius } from "@/theme/colors";
 import { useSettingsStore } from "@/store/settingsStore";
+import { saveMeasurements } from "@/modules/measurements/measurementsRepo";
+import { parseBindKey, normalizeMac, type ScaleReading, type ScaleEvent } from "./miBeacon";
+import { startS400Listener, type ListenerHandle } from "./s400Listener";
+import { estimateBody } from "./bodyEstimate";
 
-type ConnectionState = "idle" | "logging_in" | "scanning" | "connecting" | "connected" | "measuring" | "done";
+type Phase = "idle" | "listening" | "done";
 
-const TOKEN_KEY = "s400_ble_token";
-const MAC_KEY = "s400_mac";
+const KEY_STORE = "s400_bind_key";
+const MAC_STORE = "s400_mac";
 
 /** Pide en tiempo de ejecución los permisos Bluetooth que exige Android. */
 async function ensureBlePermissions(): Promise<boolean> {
   if (Platform.OS !== "android") return true;
   const api = Number(Platform.Version);
-  const perms =
-    api >= 31
-      ? [
-          PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
-        ]
-      : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
+  const perms = api >= 31
+    ? [PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN, PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT, PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION]
+    : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
   const result = await PermissionsAndroid.requestMultiple(perms);
-  return perms.every(p => result[p] === PermissionsAndroid.RESULTS.GRANTED);
+  return perms.every((p) => result[p] === PermissionsAndroid.RESULTS.GRANTED);
 }
 
 export const ScaleScreen: React.FC = () => {
-  const [state, setState] = useState<ConnectionState>("idle");
-  const [bleToken, setBleToken] = useState("");
-  const [scaleMac, setScaleMac] = useState("");
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [keyText, setKeyText] = useState("");
+  const [macText, setMacText] = useState("");
+  const [keyError, setKeyError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [liveWeight, setLiveWeight] = useState<number | null>(null);
-  const [stable, setStable] = useState(false);
-  const [bodyData, setBodyData] = useState<S400BodyComposition | null>(null);
-  const [bleSupported, setBleSupported] = useState(true);
+  const [reading, setReading] = useState<ScaleReading | null>(null);
+  const [showHelp, setShowHelp] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [stats, setStats] = useState({ xiaomi: 0, scale: 0, authFailed: 0, lastType: "" });
 
   const managerRef = useRef<BleManager | null>(null);
-  const connRef = useRef<S400Connection | null>(null);
-  const unsubRef = useRef<(() => void) | null>(null);
-  const { heightCm, weightKg, ageYears, gender } = useSettingsStore();
+  const handleRef = useRef<ListenerHandle | null>(null);
+  const counters = useRef({ xiaomi: 0, scale: 0, authFailed: 0, lastType: "" });
+  // Diagnóstico: tipos de dispositivo vistos y paquetes cifrados de 24 bytes (inocuos sin la clave)
+  const diag = useRef<{ types: Record<string, number>; frames: { id: string; hex: string }[] }>({ types: {}, frames: [] });
+  const finishTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { heightCm, ageYears, gender } = useSettingsStore();
 
   useEffect(() => {
-    SecureStore.getItemAsync(TOKEN_KEY)
-      .then(saved => { if (saved) setBleToken(saved); })
-      .catch(() => {});
-    SecureStore.getItemAsync(MAC_KEY)
-      .then(saved => { if (saved) setScaleMac(saved); })
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      unsubRef.current?.();
-      if (connRef.current) disconnect(connRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
+    SecureStore.getItemAsync(KEY_STORE).then((v) => { if (v) setKeyText(v); }).catch(() => {});
+    SecureStore.getItemAsync(MAC_STORE).then((v) => { if (v) setMacText(v); }).catch(() => {});
     managerRef.current = new BleManager();
-    managerRef.current.state().then(s => {
-      setBleSupported(s === BluetoothState.PoweredOn);
-    });
-
-    return () => {
-      if (connRef.current) disconnect(connRef.current);
-      managerRef.current?.destroy();
-    };
+    return () => { handleRef.current?.stop(); if (finishTimer.current) clearTimeout(finishTimer.current); managerRef.current?.destroy(); };
   }, []);
 
-  const handleConnect = async () => {
-    const cleanToken = bleToken.replace(/[\s:-]/g, "").toLowerCase();
-    if (!/^[0-9a-f]{24,64}$/.test(cleanToken) || cleanToken.length % 2 !== 0) {
-      Alert.alert(
-        "Token inválido",
-        "El token debe ser texto hexadecimal (solo 0-9 y a-f), normalmente de 24 caracteres."
-      );
+  // Marcador de tiempo + refresco de contadores mientras se escucha (no un render por anuncio)
+  useEffect(() => {
+    if (phase !== "listening") return;
+    const t0 = Date.now();
+    const id = setInterval(() => { setElapsed(Math.round((Date.now() - t0) / 1000)); setStats({ ...counters.current }); }, 700);
+    return () => clearInterval(id);
+  }, [phase]);
+
+  const finish = useCallback(() => {
+    handleRef.current?.stop(); handleRef.current = null;
+    if (finishTimer.current) { clearTimeout(finishTimer.current); finishTimer.current = null; }
+    setStats({ ...counters.current });
+    setPhase("done");
+  }, []);
+
+  const onEvent = useCallback((e: ScaleEvent) => {
+    const c = counters.current;
+    if (e.type === "seen") {
+      c.xiaomi++; c.lastType = "0x" + e.deviceType.toString(16).toUpperCase();
+      const d = diag.current;
+      d.types[c.lastType] = (d.types[c.lastType] ?? 0) + 1;
+      if (e.encrypted && e.length >= 20 && d.frames.length < 24 && !d.frames.some((f) => f.hex === e.hex)) d.frames.push({ id: e.id, hex: e.hex });
       return;
     }
-    const permsOk = await ensureBlePermissions();
-    if (!permsOk) {
-      setError(
-        "Faltan permisos. Ve a Ajustes → Apps → esta app → Permisos y permite " +
-        "'Dispositivos cercanos' (y Ubicación). Luego vuelve a intentar."
-      );
-      return;
-    }
-    SecureStore.setItemAsync(TOKEN_KEY, cleanToken).catch(() => {});
-    SecureStore.setItemAsync(MAC_KEY, scaleMac.trim()).catch(() => {});
-
-    setError(null);
-    setBodyData(null);
-    setLiveWeight(null);
-
-    try {
-      // 1. Token BLE ingresado por el usuario
-      const tokenInfo = { token: cleanToken };
-
-      // 2. Escanear báscula
-      setState("scanning");
-      const manager = managerRef.current!;
-      const device = await findScale(manager, scaleMac);
-
-      if (!device) {
-        setError(
-          "No se encontró la báscula por Bluetooth. Súbete a ella para despertarla " +
-          "y vuelve a intentar sin bajarte hasta que conecte. Revisa el log (mariquita): " +
-          "las líneas [S400] visto: muestran qué dispositivos detecta el teléfono."
-        );
-        setState("idle");
-        return;
+    if (e.type === "authFailed") { c.authFailed = e.failures; return; }
+    if (e.type === "found") { setMacText(e.mac); SecureStore.setItemAsync(MAC_STORE, e.mac).catch(() => {}); return; }
+    if (e.type === "packet") {
+      c.scale++;
+      setReading(e.reading);
+      if (e.complete) {
+        // Con peso + impedancia ya se puede estimar; se espera 4 s al 2.º paquete (impedancia alta) y se termina.
+        if (e.reading.impedanceHigh !== null) finish();
+        else if (!finishTimer.current) finishTimer.current = setTimeout(finish, 4000);
       }
+    }
+  }, [finish]);
 
-      console.log("[Scale] Báscula encontrada:", device.name || device.id);
+  const start = async () => {
+    setError(null); setKeyError(null); setSaved(false); setReading(null);
+    counters.current = { xiaomi: 0, scale: 0, authFailed: 0, lastType: "" }; setStats(counters.current); setElapsed(0);
+    diag.current = { types: {}, frames: [] };
+    const check = parseBindKey(keyText);
+    if (!check.ok) { setKeyError(check.message); if (check.reason === "token24") setShowHelp(true); return; }
+    if (macText.trim() && !normalizeMac(macText)) { setKeyError("La MAC no es válida. Debe verse así: E8:4A:54:85:C5:5D (o déjala vacía)."); return; }
+    if (!(await ensureBlePermissions())) {
+      setError("Faltan permisos. Ve a Ajustes → Apps → esta app → Permisos y permite «Dispositivos cercanos» (y Ubicación).");
+      return;
+    }
+    const mgr = managerRef.current;
+    if (!mgr) return;
+    if ((await mgr.state()) !== BluetoothState.PoweredOn) { setError("El Bluetooth está apagado. Actívalo e inténtalo de nuevo."); return; }
 
-      // 3. Conectar y autenticar
-      setState("connecting");
-      const conn = await connectAndAuth(manager, device, tokenInfo.token);
-      connRef.current = conn;
+    SecureStore.setItemAsync(KEY_STORE, keyText.trim()).catch(() => {});
+    setPhase("listening");
+    handleRef.current = startS400Listener(
+      mgr, { key: check.key, mac: normalizeMac(macText) }, onEvent,
+      (msg) => { setError(msg); setPhase("idle"); },
+      () => { setError("No recibí ninguna medición en 2 minutos. Súbete a la báscula (se activa al pisarla) y vuelve a intentarlo."); setPhase("idle"); }
+    );
+  };
 
-      // 4. Escuchar datos en vivo y resultado final
-      setState("measuring");
-      setLiveWeight(0);
-      setStable(false);
-      unsubRef.current?.();
-      unsubRef.current = subscribeToData(conn, (event: S400Event) => {
-        if (event.type === "live") {
-          setLiveWeight(event.weightKg);
-          setStable(event.stable);
-        } else {
-          // El parser usa 1.70 m fijo; recalculamos el IMC con tu estatura.
-          const hM = heightCm > 0 ? heightCm / 100 : 1.7;
-          setLiveWeight(event.weightKg);
-          setStable(true);
-          setBodyData({ ...event, bmi: event.weightKg / (hM * hM) });
-        }
+  const stopListening = () => { handleRef.current?.stop(); handleRef.current = null; setPhase(reading?.weightKg ? "done" : "idle"); };
+  /** Comparte los paquetes cifrados vistos (sin la clave) para poder verificar el formato con datos reales. */
+  const shareDiagnostic = async () => {
+    const d = diag.current, c = counters.current;
+    const text = [
+      "Diagnóstico báscula S400 (app v0.11.3)",
+      `Clave: ${keyText.trim().length} caracteres (no se comparte)`,
+      `MAC configurada: ${macText || "(vacía)"}`,
+      `Anuncios Xiaomi vistos: ${c.xiaomi} · descifrados de tu báscula: ${c.scale} · fallos de clave: ${c.authFailed}`,
+      `Tipos de dispositivo vistos: ${Object.entries(d.types).map(([k, v]) => `${k}×${v}`).join(", ") || "ninguno"}`,
+      "Paquetes cifrados (MAC + hex):",
+      ...d.frames.map((f) => `${f.id} ${f.hex}`)
+    ].join("\n");
+    try { await Share.share({ message: text }); } catch { /* cancelado */ }
+  };
+  const again = () => { setReading(null); setSaved(false); setPhase("idle"); };
+
+  const est = useMemo(() => {
+    if (!reading?.weightKg) return null;
+    return estimateBody({
+      weightKg: reading.weightKg, impedanceOhm: reading.impedanceLow, heightCm: heightCm ?? null, ageYears: ageYears ?? null,
+      sex: gender === "male" ? "male" : gender === "female" ? "female" : null
+    });
+  }, [reading, heightCm, ageYears, gender]);
+
+  const save = async () => {
+    if (!reading?.weightKg) return;
+    try {
+      await saveMeasurements({ weight_kg: reading.weightKg }, {
+        bodyFatPct: est?.fatPct ?? null, source: "scale_s400",
+        notes: "Báscula S400 · % de grasa estimado con fórmula abierta (impedancia 50 kHz)"
       });
-
-    } catch (err: any) {
-      setError(err?.message || "Error conectando a la báscula");
-      setState("idle");
-    }
+      setSaved(true);
+    } catch (e: any) { Alert.alert("No se pudo guardar", String(e?.message ?? e)); }
   };
 
-  const handleDisconnect = () => {
-    unsubRef.current?.();
-    unsubRef.current = null;
-    if (connRef.current) {
-      disconnect(connRef.current);
-      connRef.current = null;
-    }
-    setState("idle");
-    setLiveWeight(null);
-    setBodyData(null);
-  };
+  const noFrames = phase === "listening" && elapsed >= 20 && stats.xiaomi === 0;
+  const badKey = stats.authFailed >= 2 && stats.scale === 0;
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
-      <Text style={styles.title}>⚖️ Báscula Xiaomi S400</Text>
-      <Text style={styles.subtitle}>Conexión Bluetooth directa — datos reales de composición corporal</Text>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <Text style={styles.title}>Báscula S400</Text>
+      <Text style={styles.subtitle}>
+        Escucha los pesajes de tu báscula por Bluetooth. No hace falta emparejar ni conectar: basta con subirte.
+      </Text>
 
-      {/* Estado de Bluetooth */}
-      <View style={[styles.statusBox, { borderColor: bleSupported ? colors.ok : colors.error }]}>
-        <Text style={styles.statusText}>
-          {bleSupported ? "✅ Bluetooth activado" : "❌ Activa Bluetooth en tu teléfono"}
-        </Text>
-      </View>
+      {error && <View style={styles.errorBox}><Text style={styles.errorText}>⚠️ {error}</Text></View>}
 
-      {/* Formulario de login (solo si no está conectado) */}
-      {state === "idle" && (
+      {phase === "idle" && (
         <View style={styles.formBox}>
-          <Text style={styles.formTitle}>Token Bluetooth de la báscula</Text>
+          <Text style={styles.formTitle}>🔑 Clave BLE KEY de la báscula</Text>
           <Text style={styles.formHint}>
-            Pega el token de tu S400 (texto hexadecimal, normalmente 24 caracteres).
-            Se obtiene una sola vez con Xiaomi-Cloud-Tokens-Extractor y queda guardado
-            cifrado en tu teléfono. La báscula debe estar vinculada en Mi Home.
+            Son 32 caracteres (números y letras A–F). Se obtiene una vez con Xiaomi-Cloud-Tokens-Extractor y queda guardada cifrada en tu teléfono.
+            No es el «token» de 24 caracteres.
           </Text>
           <TextInput
-            style={styles.input}
-            placeholder="a1b2c3d4e5f6a7b8c9d0e1f2"
-            placeholderTextColor={colors.textMuted}
-            value={bleToken}
-            onChangeText={setBleToken}
-            autoCapitalize="none"
-            autoCorrect={false}
+            style={[styles.input, keyError ? { borderColor: colors.error } : null]}
+            value={keyText} onChangeText={(t) => { setKeyText(t); setKeyError(null); }}
+            placeholder="BLE KEY (32 caracteres)" placeholderTextColor={colors.textDim}
+            autoCapitalize="none" autoCorrect={false} secureTextEntry={false} maxLength={48}
           />
+          {keyError && <Text style={styles.keyError}>{keyError}</Text>}
           <TextInput
-            style={styles.input}
-            placeholder="MAC de la báscula (opcional) E8:4A:54:85:C5:5D"
-            placeholderTextColor={colors.textMuted}
-            value={scaleMac}
-            onChangeText={setScaleMac}
-            autoCapitalize="characters"
-            autoCorrect={false}
+            style={styles.input} value={macText} onChangeText={setMacText}
+            placeholder="MAC de la báscula (opcional) E8:4A:54:85:C5:5D" placeholderTextColor={colors.textDim}
+            autoCapitalize="characters" autoCorrect={false}
           />
-          <Pressable style={styles.btnPrimary} onPress={handleConnect}>
-            <Text style={styles.btnPrimaryText}>🔍 Buscar y conectar báscula</Text>
+          <Pressable style={styles.btnPrimary} onPress={start}>
+            <Text style={styles.btnPrimaryText}>🎧 Escuchar báscula</Text>
           </Pressable>
-        </View>
-      )}
-
-      {/* Loading states */}
-      {(state === "logging_in" || state === "scanning" || state === "connecting") && (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={colors.accent} />
-          <Text style={styles.loadingText}>
-            {state === "logging_in" && "Iniciando sesión en Mi Cloud..."}
-            {state === "scanning" && "Buscando báscula S400 por Bluetooth..."}
-            {state === "connecting" && "Autenticando con la báscula..."}
-          </Text>
-        </View>
-      )}
-
-      {/* Pantalla de medición */}
-      {(state === "connected" || state === "measuring") && (
-        <View style={styles.measuringBox}>
-          <Text style={styles.measuringTitle}>Sube a la báscula</Text>
-          {liveWeight !== null && (
-            <Text style={styles.weightBig}>{liveWeight.toFixed(1)} kg</Text>
+          {stats.xiaomi > 0 && (
+            <Pressable onPress={shareDiagnostic} style={{ marginTop: spacing.md }}><Text style={styles.link}>Compartir diagnóstico del último intento</Text></Pressable>
           )}
-          {stable && <Text style={styles.stableText}>✅ Medición estable</Text>}
-
-          {/* Datos de composición corporal */}
-          {bodyData && (
-            <View style={styles.bodyDataGrid}>
-              <Text style={styles.bodyDataTitle}>📊 Composición Corporal Completa</Text>
-              <View style={styles.bodyDataRow}>
-                <MetricCard emoji="⚖️" label="Peso" value={`${bodyData.weightKg.toFixed(1)} kg`} />
-                <MetricCard emoji="📊" label="IMC" value={bodyData.bmi.toFixed(1)} />
-              </View>
-              <View style={styles.bodyDataRow}>
-                <MetricCard emoji="🔥" label="% Grasa" value={`${bodyData.fatPct.toFixed(1)}%`} accent />
-                <MetricCard emoji="💧" label="% Agua" value={`${bodyData.waterPct.toFixed(1)}%`} />
-              </View>
-              <View style={styles.bodyDataRow}>
-                <MetricCard emoji="💪" label="Músculo" value={`${bodyData.muscleKg.toFixed(1)} kg`} />
-                <MetricCard emoji="🦴" label="Hueso" value={`${bodyData.boneKg.toFixed(1)} kg`} />
-              </View>
-              <View style={styles.bodyDataRow}>
-                <MetricCard emoji="🫃" label="Grasa visceral" value={`${bodyData.visceralFat}`} />
-                <MetricCard emoji="🥩" label="Proteína" value={`${bodyData.proteinPct.toFixed(1)}%`} />
-              </View>
-              <View style={styles.bodyDataRow}>
-                <MetricCard emoji="🔥" label="BMR" value={`${bodyData.bmrKcal} kcal`} />
-                <MetricCard emoji="🎂" label="Edad metab." value={`${bodyData.metabolicAge} años`} />
-              </View>
-              <View style={styles.bodyDataRow}>
-                <MetricCard emoji="⭐" label="Body Score" value={`${bodyData.bodyScore}/100`} accent />
-                <MetricCard emoji="🏃" label="Tipo cuerpo" value={bodyData.bodyType} />
-              </View>
-              <View style={styles.bodyDataRow}>
-                <MetricCard emoji="🧈" label="Masa grasa" value={`${bodyData.fatMassKg.toFixed(1)} kg`} />
-                <MetricCard emoji="🏋️" label="Masa magra" value={`${bodyData.leanMassKg.toFixed(1)} kg`} />
-              </View>
-              <View style={styles.bodyDataRow}>
-                <MetricCard emoji="⚡" label="Impedancia" value={`${bodyData.impedanceOhm} Ω`} />
-                <MetricCard emoji="⚡" label="Imp. 250kHz" value={`${bodyData.impedanceOhm250} Ω`} />
-              </View>
+          <Pressable onPress={() => setShowHelp((s) => !s)} style={{ marginTop: spacing.md }}>
+            <Text style={styles.link}>{showHelp ? "Ocultar ayuda ▴" : "¿Cómo obtengo la clave? ▾"}</Text>
+          </Pressable>
+          {showHelp && (
+            <View style={styles.helpBox}>
+              <Text style={styles.infoText}>1. Vincula la báscula en la app Mi Home / Xiaomi Home.</Text>
+              <Text style={styles.infoText}>2. En un ordenador, ejecuta Xiaomi-Cloud-Tokens-Extractor e inicia sesión con tu cuenta Xiaomi.</Text>
+              <Text style={styles.infoText}>
+                3. Busca tu báscula en la lista (puede aparecer como xiaomi.scales.ms110 o yunmai.scales.ms103/ms104/ms107) y copia el valor «BLE KEY». No uses «TOKEN».
+              </Text>
+              <Text style={styles.infoText}>Si vuelves a vincular la báscula en Mi Home, la clave cambia y hay que copiarla de nuevo.</Text>
             </View>
           )}
+        </View>
+      )}
 
-          <Pressable style={styles.btnSecondary} onPress={handleDisconnect}>
-            <Text style={styles.btnSecondaryText}>Desconectar</Text>
+      {phase === "listening" && (
+        <View style={styles.measuringBox}>
+          <ActivityIndicator color={colors.accent} />
+          <Text style={styles.measuringTitle}>Escuchando tu báscula…</Text>
+          <Text style={styles.loadingText}>
+            Súbete descalzo, con los pies secos, y quédate quieto hasta que la pantalla de la báscula termine.
+          </Text>
+          {reading?.weightKg != null && <Text style={styles.weightBig}>{reading.weightKg.toFixed(1)} kg</Text>}
+          <Text style={styles.detail}>
+            {elapsed}s · anuncios Xiaomi vistos: {stats.xiaomi} · de tu báscula: {stats.scale}
+          </Text>
+          {noFrames && (
+            <Text style={styles.warn}>No veo ningún anuncio Xiaomi. Acércate a la báscula, pisala para activarla y revisa que el Bluetooth y la ubicación estén activos.</Text>
+          )}
+          {badKey && (
+            <Text style={styles.warn}>
+              Veo tu báscula pero la clave no coincide. Revisa que sea el BLE KEY (32 caracteres) de ESTA báscula y que no la hayas vuelto a vincular en Mi Home.
+            </Text>
+          )}
+          <Pressable style={styles.btnSecondary} onPress={stopListening}><Text style={styles.btnSecondaryText}>Detener</Text></Pressable>
+          <Pressable onPress={shareDiagnostic} style={{ marginTop: spacing.md }}><Text style={styles.link}>Compartir diagnóstico (para soporte)</Text></Pressable>
+        </View>
+      )}
+
+      {phase === "done" && reading?.weightKg != null && (
+        <View style={styles.measuringBox}>
+          <Text style={styles.measuringTitle}>Medición completada</Text>
+          <Text style={styles.weightBig}>{reading.weightKg.toFixed(1)} kg</Text>
+
+          <Text style={styles.section}>MEDIDO POR LA BÁSCULA</Text>
+          <View style={styles.row}>
+            <Metric emoji="❤️" value={reading.heartRate ? `${reading.heartRate}` : "—"} label="Pulso (lpm)" />
+            <Metric emoji="⚡" value={reading.impedanceLow ? `${Math.round(reading.impedanceLow)}` : "—"} label="Impedancia 50 kHz (Ω)" />
+            <Metric emoji="⚡" value={reading.impedanceHigh ? `${Math.round(reading.impedanceHigh)}` : "—"} label="Impedancia 250 kHz (Ω)" />
+          </View>
+
+          <Text style={styles.section}>ESTIMADO CON FÓRMULA ABIERTA</Text>
+          {est && est.fatPct !== null ? (
+            <>
+              <View style={styles.row}>
+                <Metric emoji="🔥" value={`${est.fatPct}%`} label="Grasa" />
+                <Metric emoji="💧" value={`${est.waterPct}%`} label="Agua" />
+                <Metric emoji="💪" value={`${est.muscleKg} kg`} label="Músculo" />
+              </View>
+              <View style={styles.row}>
+                <Metric emoji="🦴" value={`${est.boneKg} kg`} label="Hueso" />
+                <Metric emoji="⚖️" value={`${est.leanKg} kg`} label="Masa magra" />
+                <Metric emoji="📏" value={est.bmi !== null ? `${est.bmi}` : "—"} label="IMC" />
+              </View>
+              {est.bmr !== null && <Text style={styles.detail}>Metabolismo basal estimado: {est.bmr} kcal/día</Text>}
+            </>
+          ) : (
+            <Text style={styles.warn}>
+              {est?.warning ?? (est && est.missing.length ? `Para estimar la composición completa tu perfil: ${est.missing.join(", ")}.` : "No hay datos suficientes para estimar la composición.")}
+            </Text>
+          )}
+          <Text style={styles.disclaimer}>
+            La báscula solo envía peso, pulso e impedancia. La composición se estima con fórmulas abiertas y puede diferir de la de Mi Home: úsala para ver tu tendencia, no como diagnóstico.
+          </Text>
+
+          <Pressable style={[styles.btnPrimary, { width: "100%" }, saved && { opacity: 0.6 }]} onPress={save} disabled={saved}>
+            <Text style={styles.btnPrimaryText}>{saved ? "✓ Guardado en tus medidas" : "Guardar en mis medidas"}</Text>
           </Pressable>
+          <Pressable style={styles.btnSecondary} onPress={again}><Text style={styles.btnSecondaryText}>Medir de nuevo</Text></Pressable>
         </View>
       )}
 
-      {/* Error */}
-      {error && (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>⚠️ {error}</Text>
-        </View>
-      )}
-
-      {/* Info */}
       <View style={styles.infoBox}>
-        <Text style={styles.infoTitle}>📋 Información</Text>
+        <Text style={styles.infoTitle}>📋 Cómo funciona</Text>
         <Text style={styles.infoText}>
-          La S400 mide: peso, % grasa, % agua, masa muscular, masa ósea,
-          grasa visceral, proteína, BMR, edad metabólica, body score, body type
-          y masa magra. Todos son datos reales medidos por la báscula, no estimaciones.
+          Cada pesaje la S400 emite paquetes Bluetooth cifrados con peso, pulso e impedancia. La app los escucha y los descifra con tu clave; nunca se conecta a la báscula.
         </Text>
         <Text style={styles.infoText}>
-          La báscula debe estar vinculada en Mi Home con la misma cuenta.
-          El Bluetooth del teléfono debe estar activado.
+          Si en Mi Home tienes varios perfiles, la báscula identifica a la persona por su peso: revisa que la medición sea la tuya.
         </Text>
       </View>
     </ScrollView>
   );
 };
 
-const MetricCard: React.FC<{ emoji: string; label: string; value: string; accent?: boolean }> = ({
-  emoji, label, value, accent
-}) => (
-  <View style={[styles.metricCard, accent && { borderColor: colors.accent }]}>
+const Metric: React.FC<{ emoji: string; value: string; label: string }> = ({ emoji, value, label }) => (
+  <View style={styles.metricCard}>
     <Text style={styles.metricEmoji}>{emoji}</Text>
-    <Text style={[styles.metricValue, accent && { color: colors.accent }]}>{value}</Text>
-    <Text style={styles.metricLabel}>{label}</Text>
+    <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>
+    <Text style={styles.metricLabel} numberOfLines={2}>{label}</Text>
   </View>
 );
 
@@ -320,60 +310,33 @@ const styles = StyleSheet.create({
   container: { padding: spacing.lg, paddingBottom: spacing.xxl },
   title: { color: colors.bright, fontSize: 28, fontWeight: "900", marginBottom: 4 },
   subtitle: { color: colors.textMuted, fontSize: 13, marginBottom: spacing.lg, lineHeight: 18 },
-  statusBox: {
-    backgroundColor: colors.bgCard, borderRadius: radius.md, padding: spacing.md,
-    borderWidth: 1, marginBottom: spacing.lg
-  },
-  statusText: { color: colors.bright, fontSize: 14, fontWeight: "700" },
-  formBox: {
-    backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.lg,
-    borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.lg
-  },
+  formBox: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.lg, borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.lg },
   formTitle: { color: colors.bright, fontSize: 16, fontWeight: "800", marginBottom: spacing.sm },
   formHint: { color: colors.textMuted, fontSize: 12, marginBottom: spacing.md, lineHeight: 16 },
-  input: {
-    backgroundColor: colors.bg, borderRadius: radius.sm, paddingVertical: 12,
-    paddingHorizontal: spacing.md, color: colors.bright, fontSize: 15,
-    borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.sm
-  },
-  btnPrimary: {
-    backgroundColor: colors.accent, paddingVertical: spacing.md, borderRadius: radius.md,
-    alignItems: "center", marginTop: spacing.sm
-  },
+  input: { backgroundColor: colors.bg, borderRadius: radius.sm, paddingVertical: 12, paddingHorizontal: spacing.md, color: colors.bright, fontSize: 15, borderWidth: 1, borderColor: colors.dim, marginBottom: spacing.sm },
+  keyError: { color: colors.error, fontSize: 12, marginBottom: spacing.sm, lineHeight: 16 },
+  btnPrimary: { backgroundColor: colors.accent, paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center", marginTop: spacing.sm },
   btnPrimaryText: { color: colors.bg, fontWeight: "800", fontSize: 15 },
-  center: { alignItems: "center", padding: spacing.xl },
-  loadingText: { color: colors.textMuted, fontSize: 14, marginTop: spacing.md, textAlign: "center" },
-  measuringBox: {
-    backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.xl,
-    borderWidth: 1, borderColor: colors.accent, alignItems: "center", marginBottom: spacing.lg
-  },
-  measuringTitle: { color: colors.bright, fontSize: 18, fontWeight: "800", marginBottom: spacing.lg },
-  weightBig: { color: colors.accent, fontSize: 56, fontWeight: "900" },
-  stableText: { color: colors.ok, fontSize: 16, fontWeight: "700", marginTop: spacing.sm },
-  bodyDataGrid: { width: "100%", marginTop: spacing.xl },
-  bodyDataTitle: { color: colors.bright, fontSize: 16, fontWeight: "800", marginBottom: spacing.md, textAlign: "center" },
-  bodyDataRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm },
-  metricCard: {
-    flex: 1, backgroundColor: colors.bg, borderRadius: radius.md, padding: spacing.md,
-    alignItems: "center", borderWidth: 1, borderColor: colors.dim
-  },
+  link: { color: colors.accent, fontWeight: "700", fontSize: 13 },
+  helpBox: { marginTop: spacing.sm, backgroundColor: colors.bg, borderRadius: radius.md, padding: spacing.md },
+  loadingText: { color: colors.textMuted, fontSize: 14, marginTop: spacing.md, textAlign: "center", lineHeight: 20 },
+  measuringBox: { backgroundColor: colors.bgCard, borderRadius: radius.lg, padding: spacing.xl, borderWidth: 1, borderColor: colors.accent, alignItems: "center", marginBottom: spacing.lg },
+  measuringTitle: { color: colors.bright, fontSize: 18, fontWeight: "800", marginTop: spacing.sm, marginBottom: spacing.sm },
+  weightBig: { color: colors.accent, fontSize: 56, fontWeight: "900", marginVertical: spacing.sm },
+  section: { color: colors.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1.2, marginTop: spacing.lg, marginBottom: spacing.sm, alignSelf: "flex-start" },
+  row: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm, width: "100%" },
+  metricCard: { flex: 1, backgroundColor: colors.bg, borderRadius: radius.md, padding: spacing.md, alignItems: "center", borderWidth: 1, borderColor: colors.dim },
   metricEmoji: { fontSize: 22, marginBottom: 4 },
   metricValue: { color: colors.bright, fontSize: 18, fontWeight: "900" },
-  metricLabel: { color: colors.textMuted, fontSize: 11, marginTop: 2 },
-  btnSecondary: {
-    backgroundColor: "rgba(255,255,255,0.06)", paddingVertical: spacing.md, borderRadius: radius.md,
-    alignItems: "center", marginTop: spacing.lg, width: "100%"
-  },
+  metricLabel: { color: colors.textMuted, fontSize: 10, marginTop: 2, textAlign: "center" },
+  detail: { color: colors.textDim, fontSize: 12, marginTop: spacing.sm, textAlign: "center" },
+  warn: { color: "#f59e0b", fontSize: 13, marginTop: spacing.md, textAlign: "center", lineHeight: 18 },
+  disclaimer: { color: colors.textDim, fontSize: 11, lineHeight: 15, marginTop: spacing.md, marginBottom: spacing.sm, textAlign: "center" },
+  btnSecondary: { backgroundColor: "rgba(255,255,255,0.06)", paddingVertical: spacing.md, borderRadius: radius.md, alignItems: "center", marginTop: spacing.md, width: "100%" },
   btnSecondaryText: { color: colors.bright, fontWeight: "700", fontSize: 14 },
-  errorBox: {
-    backgroundColor: "rgba(239,68,68,0.12)", borderRadius: radius.md, padding: spacing.md,
-    borderWidth: 1, borderColor: colors.error, marginBottom: spacing.lg
-  },
+  errorBox: { backgroundColor: "rgba(239,68,68,0.12)", borderRadius: radius.md, padding: spacing.md, borderWidth: 1, borderColor: colors.error, marginBottom: spacing.lg },
   errorText: { color: colors.error, fontSize: 13, lineHeight: 18 },
-  infoBox: {
-    backgroundColor: colors.bgCard, borderRadius: radius.md, padding: spacing.md,
-    borderWidth: 1, borderColor: colors.dim
-  },
+  infoBox: { backgroundColor: colors.bgCard, borderRadius: radius.md, padding: spacing.md, borderWidth: 1, borderColor: colors.dim },
   infoTitle: { color: colors.bright, fontSize: 13, fontWeight: "800", marginBottom: 6 },
   infoText: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginBottom: 6 }
 });
