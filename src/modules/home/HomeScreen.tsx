@@ -28,6 +28,7 @@ import { useAvatarStore } from "@/modules/avatar/avatarStore";
 import { CelebrationModal } from "@/modules/avatar/CelebrationModal";
 import { WeeklyChallengesCard } from "@/modules/avatar/WeeklyChallengesCard";
 import { DailyMissionCard } from "@/modules/avatar/DailyMissionCard";
+import { SeasonCard } from "@/modules/avatar/SeasonCard";
 
 const DAY_NAMES = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
 const STEP_GOAL = 10000;
@@ -211,6 +212,7 @@ export const HomeScreen: React.FC = () => {
       <SectionHeader title="Retos y nivel" />
       <DailyMissionCard snapshot={statsBundle?.snapshot} today={statsBundle?.today} />
       <WeeklyChallengesCard snapshot={statsBundle?.snapshot} today={statsBundle?.today} />
+      <SeasonCard snapshot={statsBundle?.snapshot} today={statsBundle?.today} />
 
       {/* Readiness */}
       <Pressable onPress={() => navigation.navigate("Readiness")}>

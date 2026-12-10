@@ -6,7 +6,8 @@ import { useSettingsStore } from "@/store/settingsStore";
 import { useStats } from "@/modules/stats/useStats";
 import { Icon } from "@/components/Icon";
 import { AvatarFrame } from "./AvatarFrame";
-import { useAvatarStore, useActiveFrame, useActiveTitle, useLevel, useRank } from "./avatarStore";
+import { useAvatarStore, useActiveFrame, useActiveTitle, useLevel, useRank, useSeasonsDone } from "./avatarStore";
+import { SEASON_FRAMES, SEASON_GOAL_DAYS, isSeasonFrameUnlocked } from "./progression";
 import { FRAME_TIERS } from "./frames";
 import { RANK_NAMES, RANK_XP, rankLook, isMainUnlocked, mainOf } from "./ranks";
 import { AttributesRow } from "./AttributesRow";
@@ -21,6 +22,7 @@ export const ProfileHeaderCard: React.FC = () => {
     setPhotoFromUri, removePhoto, syncFromStats, selectFrame, selectTitle, loaded } = useAvatarStore();
   const lv = useLevel();
   const rank = useRank();
+  const seasonsDone = useSeasonsDone();
   const active = useActiveFrame();
   const title = useActiveTitle();
   const { bundle } = useStats();
@@ -128,6 +130,26 @@ export const ProfileHeaderCard: React.FC = () => {
               <Text style={[styles.slotText, on && styles.slotTextOn]} numberOfLines={1}>
                 {`${t.minDays} días`}
               </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Text style={styles.sectionLabel}>MARCOS DE TEMPORADA</Text>
+      <View style={styles.row}>
+        {SEASON_FRAMES.map((f) => {
+          const unlocked = isSeasonFrameUnlocked(f, seasonsDone);
+          const on = selectedFrame === f.id;
+          return (
+            <Pressable
+              key={f.id}
+              style={[styles.slot, !unlocked && { opacity: 0.35 }]}
+              onPress={() => unlocked
+                ? selectFrame(f.id)
+                : Alert.alert(f.label, `Se desbloquea al completar ${f.needs} ${f.needs === 1 ? "temporada" : "temporadas"} (${SEASON_GOAL_DAYS} días entrenados de 28 cada una). Llevas ${seasonsDone}.`)}
+            >
+              <AvatarFrame size={44} animate={false} uri={photoUri} tier={f} initial={name ? name.trim().charAt(0).toUpperCase() : undefined} />
+              <Text style={[styles.slotText, on && styles.slotTextOn]} numberOfLines={1}>{f.label}</Text>
             </Pressable>
           );
         })}

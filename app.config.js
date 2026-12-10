@@ -2,7 +2,7 @@ module.exports = ({ config }) => ({
   ...config,
   name: "TITAN WARRIOR",
   slug: "all-in-one-fitness",
-  version: "0.14.0",
+  version: "0.15.0",
   orientation: "portrait",
   icon: "./assets/icon.png",
   scheme: "aiofitness",
@@ -17,8 +17,8 @@ module.exports = ({ config }) => ({
       foregroundImage: "./assets/adaptive-icon.png",
       backgroundColor: "#140808"
     },
-    versionCode: 14,
-    versionName: "0.14.0",
+    versionCode: 15,
+    versionName: "0.15.0",
     permissions: [
       "android.permission.CAMERA",
       "android.permission.RECORD_AUDIO",

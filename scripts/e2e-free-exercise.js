@@ -136,6 +136,25 @@ const q=(s,a=[])=>raw.prepare(s).all(...a);
   await repo.deleteFreeActivity(a.id);
   ok("9 borrar actividad de tiempo: XP libre baja",(await statsQ.loadFreeStatRows()).length===1);
 
+  // 9b) Récords REALES (mejoras), no la primera serie de cada ejercicio
+  const prq = load("src/modules/avatar/prQuery.ts");
+  ok("9b al empezar no hay mejoras (la 1.ª marca de 'Press libre' no cuenta)", (await prq.loadPRs(0)).length === 0, await prq.loadPRs(0));
+  await repo.saveFreeActivity({ name: "Remo libre", metric: "strength", sets: 3, reps: 10, weightKg: 40, effort: "moderado" });
+  ok("9b la primera marca de un ejercicio nuevo NO cuenta", (await prq.loadPRs(0)).length === 0);
+  await repo.saveFreeActivity({ name: "Remo libre", metric: "strength", sets: 3, reps: 10, weightKg: 45, effort: "intenso" });
+  const pr1 = await prq.loadPRs(0);
+  ok("9b al superar su marca sí cuenta (aunque caiga en el mismo milisegundo)", pr1.length === 1 && pr1[0].name === "Remo libre" && pr1[0].value > 0 && pr1[0].achieved_at > 0, pr1);
+  await repo.saveFreeActivity({ name: "Peso muerto libre", metric: "strength", sets: 3, reps: 5, weightKg: 80, effort: "moderado" });
+  ok("9b otro ejercicio nuevo tampoco suma", (await prq.loadPRs(0)).length === 1);
+  await repo.saveFreeActivity({ name: "Peso muerto libre", metric: "strength", sets: 3, reps: 5, weightKg: 90, effort: "intenso" });
+  const pr2 = await prq.loadPRs(0);
+  ok("9b dos ejercicios con mejora = 2 récords reales", pr2.length === 2 && pr2.map((r) => r.name).sort().join() === "Peso muerto libre,Remo libre", pr2.map((r) => r.name));
+  await repo.saveFreeActivity({ name: "Remo libre", metric: "strength", sets: 3, reps: 10, weightKg: 45, effort: "moderado" });
+  ok("9b repetir el mismo peso NO es un récord nuevo", (await prq.loadPRs(0)).length === 2);
+  ok("9b una ventana futura no devuelve nada", (await prq.loadPRs(Date.now() + 5 * 86400000)).length === 0);
+  ok("9b la ventana 'hasta' excluye lo posterior", (await prq.loadPRs(0, 1000)).length === 0);
+  ok("9b startOfDayMs es el inicio del día local", (() => { const d = new Date(prq.startOfDayMs("2026-12-05")); return d.getHours() === 0 && d.getDate() === 5 && d.getMonth() === 11; })());
+
   // 10) Integridad
   ok("10 sin violaciones de claves foráneas",q("PRAGMA foreign_key_check").length===0);
   console.log(`\n${pass} comprobaciones OK, ${fail} fallaron`);

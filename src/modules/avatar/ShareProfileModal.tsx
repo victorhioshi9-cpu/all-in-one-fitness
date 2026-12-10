@@ -1,11 +1,13 @@
-/** ShareProfileModal.tsx - Tarjeta de perfil (foto, marco, nivel, racha, récords) para compartir como imagen. */
+/** ShareProfileModal.tsx - Tarjeta de perfil para compartir como imagen. TÚ eliges qué datos mostrar. */
 import React, { useRef, useState } from "react";
 import { Modal, View, Text, Pressable, Alert, StyleSheet, ScrollView } from "react-native";
 import { colors, radius, spacing } from "@/theme/colors";
 import { useSettingsStore } from "@/store/settingsStore";
 import type { Snapshot } from "@/modules/stats/achievements";
+import { Chip } from "@/components/ui";
 import { AvatarFrame } from "./AvatarFrame";
-import { useAvatarStore, useActiveFrame, useActiveTitle, useLevel } from "./avatarStore";
+import { useAvatarStore, useActiveFrame, useActiveTitle, useLevel, useRank, useAttributes } from "./avatarStore";
+import { SHARE_LABELS } from "./shareOptions";
 import { shareViewAsImage } from "./shareImage";
 
 const fmtVolume = (kg: number): string =>
@@ -17,13 +19,21 @@ export const ShareProfileModal: React.FC<{ visible: boolean; onClose: () => void
   const name = useSettingsStore((s) => s.displayName);
   const uri = useAvatarStore((s) => s.photoUri);
   const tenure = useAvatarStore((s) => s.tenureDays);
+  const opts = useAvatarStore((s) => s.share);
+  const setOpt = useAvatarStore((s) => s.setShareOption);
   const frame = useActiveFrame();
   const title = useActiveTitle();
   const lv = useLevel();
+  const rank = useRank();
+  const attrs = useAttributes();
   const ref = useRef<View>(null);
   const [busy, setBusy] = useState(false);
-  const accent = frame?.rings[0] ?? colors.accent;
-  const initial = name ? name.trim().charAt(0).toUpperCase() : undefined;
+
+  // El marco y el nivel revelan el rango/nivel: si los ocultas, la tarjeta también oculta su insignia.
+  const shownFrame = opts.rank ? frame : null;
+  const accent = shownFrame?.rings[0] ?? colors.accent;
+  const shownName = opts.name && name ? name : "Atleta";
+  const initial = opts.name && name ? name.trim().charAt(0).toUpperCase() : "T";
 
   const share = async () => {
     setBusy(true);
@@ -32,12 +42,13 @@ export const ShareProfileModal: React.FC<{ visible: boolean; onClose: () => void
     if (r.error) Alert.alert("Compartir", r.error);
   };
 
-  const stats: { label: string; value: string }[] = [
-    { label: "ENTRENOS", value: String(snapshot?.trainingDays.size ?? 0) },
-    { label: "MEJOR RACHA", value: `${snapshot?.streak.best ?? 0} d` },
-    { label: "CONSTANCIA", value: `${tenure} d` },
-    { label: "VOLUMEN", value: fmtVolume(snapshot?.totalVolume ?? 0) }
-  ];
+  const stats: { label: string; value: string }[] = [];
+  if (opts.stats) {
+    stats.push({ label: "ENTRENOS", value: String(snapshot?.trainingDays.size ?? 0) });
+    stats.push({ label: "MEJOR RACHA", value: `${snapshot?.streak.best ?? 0} d` });
+    stats.push({ label: "CONSTANCIA", value: `${tenure} d` });
+  }
+  if (opts.volume) stats.push({ label: "VOLUMEN", value: fmtVolume(snapshot?.totalVolume ?? 0) });
 
   return (
     <Modal transparent animationType="fade" visible={visible} onRequestClose={onClose} statusBarTranslucent>
@@ -47,25 +58,50 @@ export const ShareProfileModal: React.FC<{ visible: boolean; onClose: () => void
           <View ref={ref} collapsable={false} style={[styles.card, { borderColor: accent }]}>
             <Text style={styles.brand}>TITAN WARRIOR</Text>
             <View style={{ marginVertical: spacing.lg }}>
-              <AvatarFrame size={150} level={lv.level} uri={uri} tier={frame} initial={initial} />
+              <AvatarFrame
+                size={150} level={opts.level ? lv.level : undefined} uri={opts.photo ? uri : null}
+                tier={shownFrame} initial={initial}
+              />
             </View>
-            <Text style={styles.name} numberOfLines={1}>{name || "Atleta"}</Text>
+            <Text style={styles.name} numberOfLines={1}>{shownName}</Text>
             <Text style={[styles.title, { color: accent }]}>{title.label}</Text>
-            <Text style={styles.level}>Nivel {lv.level} · {lv.xp.toLocaleString("es-PE")} XP</Text>
-            {frame && <Text style={styles.frame}>Marco {frame.label}</Text>}
+            {opts.level && <Text style={styles.level}>Nivel {lv.level} · {lv.xp.toLocaleString("es-PE")} XP</Text>}
+            {opts.rank && <Text style={styles.frame}>Rango {rank.name}</Text>}
 
-            <View style={styles.grid}>
-              {stats.map((s) => (
-                <View key={s.label} style={styles.stat}>
-                  <Text style={styles.statValue}>{s.value}</Text>
-                  <Text style={styles.statLabel}>{s.label}</Text>
-                </View>
-              ))}
-            </View>
+            {opts.attrs && (
+              <View style={styles.attrRow}>
+                {attrs.map((a) => (
+                  <View key={a.def.id} style={styles.attrCell}>
+                    <Text style={styles.attrLevel}>Nv {a.level}</Text>
+                    <Text style={styles.attrName}>{a.def.label.toUpperCase()}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {stats.length > 0 && (
+              <View style={styles.grid}>
+                {stats.map((s) => (
+                  <View key={s.label} style={styles.stat}>
+                    <Text style={styles.statValue}>{s.value}</Text>
+                    <Text style={styles.statLabel}>{s.label}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
           </View>
 
-          <Pressable style={[styles.primary, busy && { opacity: 0.6 }]} onPress={share} disabled={busy}>
-            <Text style={styles.primaryText}>{busy ? "Creando imagen…" : "Compartir"}</Text>
+          {/* Privacidad: qué aparece en la imagen */}
+          <Text style={styles.privacyHead}>MOSTRAR EN LA TARJETA</Text>
+          <View style={styles.chipRow}>
+            {SHARE_LABELS.map((o) => (
+              <Chip key={o.key} label={o.label} active={opts[o.key]} onPress={() => setOpt(o.key, !opts[o.key])} />
+            ))}
+          </View>
+          <Text style={styles.privacyHint}>Lo que desactives no aparece en la imagen que compartes.</Text>
+
+          <Pressable style={styles.primary} onPress={share} disabled={busy}>
+            <Text style={styles.primaryText}>{busy ? "Preparando…" : "Compartir"}</Text>
           </Pressable>
           <Pressable onPress={onClose} hitSlop={10}>
             <Text style={styles.close}>Cerrar</Text>
@@ -88,10 +124,17 @@ const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: "800", marginTop: 2 },
   level: { color: colors.bright, fontSize: 13, fontWeight: "700", marginTop: 6 },
   frame: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
+  attrRow: { flexDirection: "row", marginTop: spacing.md, width: "100%", gap: 6 },
+  attrCell: { flex: 1, alignItems: "center", backgroundColor: colors.surface, borderRadius: radius.md, paddingVertical: 6 },
+  attrLevel: { color: colors.accent, fontSize: 16, fontWeight: "900" },
+  attrName: { color: colors.textMuted, fontSize: 8, fontWeight: "700", letterSpacing: 0.5, marginTop: 1 },
   grid: { flexDirection: "row", flexWrap: "wrap", marginTop: spacing.lg, width: "100%" },
   stat: { width: "50%", alignItems: "center", paddingVertical: spacing.sm },
   statValue: { color: colors.bright, fontSize: 22, fontWeight: "900" },
   statLabel: { color: colors.textMuted, fontSize: 10, fontWeight: "700", letterSpacing: 1, marginTop: 2 },
+  privacyHead: { color: colors.textMuted, fontSize: 11, fontWeight: "800", letterSpacing: 1, marginTop: spacing.lg },
+  chipRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: spacing.sm, justifyContent: "center", maxWidth: 340 },
+  privacyHint: { color: colors.textDim, fontSize: 11, marginTop: spacing.sm },
   primary: { backgroundColor: colors.accent, borderRadius: radius.xl, paddingVertical: 13, paddingHorizontal: 56, marginTop: spacing.lg },
   primaryText: { color: colors.onAccent, fontWeight: "800", fontSize: 16 },
   close: { color: colors.textMuted, marginTop: spacing.md, fontWeight: "600" }

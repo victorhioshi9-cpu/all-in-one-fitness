@@ -24,6 +24,19 @@ function parse(raw: string | null | undefined): Record<string, any> | null {
   } catch { return null; }
 }
 
+/** Une los resúmenes de temporada de ambos lados; si coinciden, gana el que tenga más días entrenados. */
+function mergeSeasonLogs(a: unknown, b: unknown): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const src of [b, a]) {
+    if (!src || typeof src !== "object") continue;
+    for (const [k, v] of Object.entries(src as Record<string, any>)) {
+      if (!v || typeof v !== "object") continue;
+      if (!out[k] || num(v.daysTrained) >= num(out[k].daysTrained)) out[k] = v;
+    }
+  }
+  return out;
+}
+
 /** Copia para la nube: igual, pero sin la ruta local de la foto. Si no es JSON válido, se devuelve tal cual. */
 export function sanitizeAvatarForBackup(raw: string): string {
   const p = parse(raw);
@@ -59,6 +72,8 @@ export function mergeAvatarProgress(localRaw: string | null, remoteRaw: string):
     celebratedLevel: Math.max(num(l.celebratedLevel), num(r.celebratedLevel)),
     celebratedRank: Math.max(num(l.celebratedRank, -1), num(r.celebratedRank, -1)),
     rankPeak: Math.max(num(l.rankPeak), num(r.rankPeak)),
+    seasonCursor: Math.max(num(l.seasonCursor, -1), num(r.seasonCursor, -1)),
+    seasonLog: mergeSeasonLogs(l.seasonLog, r.seasonLog),
     attrPoints: {
       fuerza: Math.max(num(l.attrPoints?.fuerza), num(r.attrPoints?.fuerza)),
       resistencia: Math.max(num(l.attrPoints?.resistencia), num(r.attrPoints?.resistencia)),

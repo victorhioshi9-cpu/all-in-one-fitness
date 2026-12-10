@@ -15,10 +15,12 @@ export function buildSnapshot(
   // Ejercicios libres (tiempo/distancia/rondas): un día con ≥ 10 min cuenta como entrenado.
   if (free) for (const d of free.days) days.add(d);
   const setsByDay: Record<string, number> = {};
+  const volumeByDay: Record<string, number> = {};
   const musclesTmp: Record<string, Set<string>> = {};
   for (const r of sets) {
     const k = dayKey(r.created_at);
     setsByDay[k] = (setsByDay[k] ?? 0) + 1;
+    volumeByDay[k] = (volumeByDay[k] ?? 0) + volumeOf(r);
     if (r.primary_muscle) (musclesTmp[k] ??= new Set()).add(r.primary_muscle);
   }
   const musclesByDay: Record<string, string[]> = {};
@@ -34,7 +36,7 @@ export function buildSnapshot(
     maxSessionsInWeek: maxSessionsInAnyWeek(sets),
     has1rm: sets.some((s) => (s.est_1rm_kg ?? 0) > 0),
     best1rm: Math.max(0, ...sets.map((s) => s.est_1rm_kg ?? 0)),
-    steps, sleepH, protein, proteinTarget, setsByDay, musclesByDay,
+    steps, sleepH, protein, proteinTarget, setsByDay, musclesByDay, volumeByDay,
     freeXp: free?.xpTotal ?? 0,
     freeMinutesByDay: free?.minutesByDay,
     freeByAttr: free?.xpByAttr

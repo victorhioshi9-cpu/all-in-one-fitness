@@ -19,6 +19,7 @@ import { useSettingsStore } from "@/store/settingsStore";
 import { recommendWeight } from "@/modules/measurements/bodyCalc";
 import { MUSCLE_LABEL, type MuscleId } from "@/modules/muscles/muscles";
 import { parseLocalISO } from "@/modules/intelligence/dateUtils";
+import { GhostCard } from "@/modules/avatar/GhostCard";
 
 type Range = "week" | "month";
 
@@ -95,6 +96,8 @@ export const ProgressScreen: React.FC = () => {
         </Pressable>
       </View>
       {!bundle.healthLoaded && <Text style={styles.syncing}>Leyendo pasos, sueño y peso de Health Connect…</Text>}
+
+      <GhostCard snapshot={bundle.snapshot} today={bundle.today} />
 
       {/* Resumen en texto */}
       <SectionHeader title={range === "week" ? "Resumen de la semana" : "Resumen del mes"} />

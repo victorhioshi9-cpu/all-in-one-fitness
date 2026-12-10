@@ -68,8 +68,10 @@ const tick = () => new Promise((r) => setTimeout(r, 15));
 const KEY = "aio_avatar_v1";
 
 (async () => {
-  const { useAvatarStore: S, resolveActiveFrame, useAttributes } = load("src/modules/avatar/avatarStore.ts");
+  const { useAvatarStore: S, resolveActiveFrame, useAttributes, useSeasonsDone, countCompletedSeasons } = load("src/modules/avatar/avatarStore.ts");
   const AT = load("src/modules/avatar/attributes.ts");
+  const P = load("src/modules/avatar/progression.ts");
+  const SO = load("src/modules/avatar/shareOptions.ts");
   const R = load("src/modules/avatar/ranks.ts");
   const snapMod = load("src/modules/stats/snapshot.ts");
   const { derivedXp } = load("src/modules/avatar/xp.ts");
@@ -157,7 +159,7 @@ const KEY = "aio_avatar_v1";
   ok("7 guardado corrupto no rompe la app", S.getState().loaded === true);
 
   // ===== 8) Respaldo: sin foto, con progreso =====
-  mem.set(KEY, JSON.stringify({ photoUri: "file:///doc/existe.jpg", tenureDays: 3, selectedFrame: "rank_plata", xp: 6000, xpPeak: 6000, rankPeak: 9, celebratedRank: 9, bonusXp: 400, claimed: { "2026-11-23:perfect": 200 }, eventFrames: [], titleIds: [], celebratedLevel: 11, attrPoints: { fuerza: 700, resistencia: 120, disciplina: 340 } }));
+  mem.set(KEY, JSON.stringify({ photoUri: "file:///doc/existe.jpg", tenureDays: 3, selectedFrame: "rank_plata", xp: 6000, xpPeak: 6000, rankPeak: 9, celebratedRank: 9, bonusXp: 400, claimed: { "2026-11-23:perfect": 200 }, eventFrames: [], titleIds: [], celebratedLevel: 11, attrPoints: { fuerza: 700, resistencia: 120, disciplina: 340 }, seasonCursor: 11, seasonLog: { "10": { index: 10, number: 11, start: "2026-10-12", end: "2026-11-08", daysTrained: 14, goalDays: 12, completed: true, sets: 0, volumeKg: 0, minutes: 0, bestRun: 3, challenges: 0, perfectWeeks: 0, challengeXp: 0 } } }));
   ok("8 el progreso del perfil está en la lista de respaldo", backup.BACKUP_ASYNC_KEYS.includes(KEY));
   const collected = await backup.collectState();
   const inBackup = JSON.parse(collected.asyncStorage[KEY]);
@@ -175,10 +177,11 @@ const KEY = "aio_avatar_v1";
   ok("9 el XP de retos cobrados vuelve", st.bonusXp === 400 && st.claimed["2026-11-23:perfect"] === 200);
   ok("9 la foto vieja NO se restaura", st.photoUri === null);
   ok("9 sin re-celebrar ascensos antiguos", st.celebratedRank === 9);
+  ok("9 las temporadas cerradas vuelven (con su cursor)", st.seasonCursor === 11 && st.seasonLog["10"] && st.seasonLog["10"].daysTrained === 14, [st.seasonCursor, st.seasonLog]);
   ok("9 los atributos vuelven", st.attrPoints.fuerza === 700 && st.attrPoints.resistencia === 120 && st.attrPoints.disciplina === 340, st.attrPoints);
 
   // ===== 10) Restaurar con progreso local MAYOR: nunca retrocede =====
-  mem.set(KEY, JSON.stringify({ photoUri: "file:///doc/existe.jpg", selectedFrame: "auto", xp: 9500, xpPeak: 9500, rankPeak: 10, celebratedRank: 10, bonusXp: 100, claimed: { "2026-12-01:log5": 100 }, eventFrames: ["x"], titleIds: ["t1"], celebratedLevel: 14, attrPoints: { fuerza: 900, resistencia: 50, disciplina: 100 } }));
+  mem.set(KEY, JSON.stringify({ photoUri: "file:///doc/existe.jpg", selectedFrame: "auto", xp: 9500, xpPeak: 9500, rankPeak: 10, celebratedRank: 10, bonusXp: 100, claimed: { "2026-12-01:log5": 100 }, eventFrames: ["x"], titleIds: ["t1"], celebratedLevel: 14, attrPoints: { fuerza: 900, resistencia: 50, disciplina: 100 }, seasonCursor: 12, seasonLog: { "9": { index: 9, number: 10, start: "2026-09-14", end: "2026-10-11", daysTrained: 6, goalDays: 12, completed: false, sets: 0, volumeKg: 0, minutes: 0, bestRun: 2, challenges: 0, perfectWeeks: 0, challengeXp: 0 } }, share: { name: false, photo: true, rank: true, level: true, attrs: true, stats: true, volume: false } }));
   await S.getState().load();
   const r2 = await backup.restoreAppState();
   await tick();
@@ -187,10 +190,12 @@ const KEY = "aio_avatar_v1";
   ok("10 une retos cobrados de ambos lados", st.claimed["2026-12-01:log5"] === 100 && st.claimed["2026-11-23:perfect"] === 200);
   ok("10 bono ≥ suma de lo cobrado", st.bonusXp >= 300, st.bonusXp);
   ok("10 conserva su foto local", st.photoUri === "file:///doc/existe.jpg");
+  ok("10 temporadas: unión de ambos lados y cursor máximo", !!st.seasonLog["9"] && !!st.seasonLog["10"] && st.seasonCursor === 12, [Object.keys(st.seasonLog), st.seasonCursor]);
+  ok("10 privacidad: manda la preferencia local", st.share.name === false && st.share.volume === false, st.share);
   ok("10 atributos: máximo por atributo entre local y respaldo", st.attrPoints.fuerza === 900 && st.attrPoints.resistencia === 120 && st.attrPoints.disciplina === 340, st.attrPoints);
 
   // ===== 11) MISIÓN DEL DÍA (modo día ocupado) =====
-  const fresh0 = () => { mem.set(KEY, JSON.stringify({ xp: 0, bonusXp: 0, claimed: {} })); return S.getState().load(); };
+  const fresh0 = () => { mem.set(KEY, JSON.stringify({ xp: 0, bonusXp: 0, claimed: {} })); S.setState({ queue: [] }); return S.getState().load(); };
   const mk = (days, sets, vol, best, extra = {}) => Object.assign(snap(days, sets, vol, best), extra);
   const yesterday = "2026-12-04", before2 = "2026-12-03";
   const busyKeys = () => Object.keys(S.getState().claimed).filter((k) => k.includes(":busy_")).sort();
@@ -253,6 +258,142 @@ const KEY = "aio_avatar_v1";
   ok("12 guardado antiguo: atributos en cero sin romper", JSON.stringify(S.getState().attrPoints) === JSON.stringify({ fuerza: 0, resistencia: 0, disciplina: 0 }));
   S.getState().syncFromStats(mk(3, 30, 1000, 2), today, false);
   ok("12 guardado antiguo: la primera sincronización los calcula", S.getState().attrPoints.fuerza === 60 + 2, S.getState().attrPoints);
+
+  // ===== 13) TEMPORADAS DE 28 DÍAS =====
+  const SEA = "2026-12-05";                       // temporada 12 (9-nov … 6-dic)
+  const NEXT = "2026-12-07";                      // lunes: abre la temporada 13
+  const dayRange = (from, n, step = 1) => Array.from({ length: n }, (_, i) => P.shiftDay(from, i * step));
+  const mkS = (trainingDays, extra = {}, forDay = SEA) => { const s0 = snapMod.buildSnapshot([], {}, {}, {}, null, forDay); s0.trainingDays = new Set(trainingDays); s0.totalSets = 100; s0.totalVolume = 20000; s0.streak = { current: 0, best: 3 }; return Object.assign(s0, extra); };
+  const cl = () => S.getState().claimed;
+  const bonus0 = () => S.getState().bonusXp;
+
+  await fresh0();
+  const in12 = dayRange("2026-11-09", 14, 2);     // 14 días dentro de la temporada 12
+  S.getState().syncFromStats(mkS(in12), SEA, false);
+  ok("13 primera sincronización: el cursor queda en la temporada en curso, sin avisos", S.getState().seasonCursor === 11 && Object.keys(S.getState().seasonLog).length === 0 && !S.getState().queue.some((e) => e.type === "season"), [S.getState().seasonCursor, S.getState().queue]);
+  const bBeforeS = bonus0();
+  S.getState().syncFromStats(mkS(in12, {}, NEXT), NEXT, false);   // cierra la temporada 12
+  const sl = S.getState().seasonLog["11"];
+  ok("13 al cerrar se guarda el resumen de la temporada", sl && sl.number === 12 && sl.daysTrained === 14 && sl.completed === true && sl.start === "2026-11-09" && sl.end === "2026-12-06", sl);
+  ok("13 se celebra una sola vez la temporada cerrada", S.getState().queue.filter((e) => e.type === "season").length === 1 && S.getState().queue.find((e) => e.type === "season").index === 11, S.getState().queue);
+  ok("13 meta cumplida: +100 XP una sola vez", cl()["2026-11-09:season"] === 100 && bonus0() - bBeforeS >= 100, [cl(), bonus0() - bBeforeS]);
+  const bAfter = bonus0();
+  S.getState().syncFromStats(mkS(in12, {}, NEXT), NEXT, false);
+  S.getState().syncFromStats(mkS(in12, {}, NEXT), NEXT, false);
+  ok("13 sincronizar de nuevo NO repite premio ni aviso", bonus0() === bAfter && S.getState().queue.filter((e) => e.type === "season").length === 1);
+  ok("13 el rango no se toca por cerrar temporada", S.getState().rankPeak >= 0 && !S.getState().queue.some((e) => e.type === "rank" && e.index < 0));
+  for (let i = 0; i < 10 && S.getState().queue.length; i++) S.getState().dismissCelebration();
+  ok("13 al cerrar el aviso la cola queda vacía", S.getState().queue.length === 0);
+
+  // primera sincronización JUSTO después de un cierre (≤ 7 días): se resume una sola vez
+  await fresh0();
+  S.getState().syncFromStats(mkS(in12, {}, NEXT), NEXT, false);   // primera vez, el 7-dic (la 12 cerró ayer)
+  ok("13 instalar justo tras un cierre: se resume esa temporada", !!S.getState().seasonLog["11"] && S.getState().seasonLog["11"].daysTrained === 14 && S.getState().queue.some((e) => e.type === "season" && e.index === 11), [Object.keys(S.getState().seasonLog), S.getState().queue]);
+  ok("13 …con su premio de meta una sola vez", cl()["2026-11-09:season"] === 100);
+  ok("13 …y solo esa (sin avalancha de temporadas antiguas)", Object.keys(S.getState().seasonLog).join() === "11");
+  await fresh0();
+  S.getState().syncFromStats(mkS([]), NEXT, false);
+  ok("13 instalar tras un cierre sin actividad: nada que mostrar", Object.keys(S.getState().seasonLog).length === 0 && !S.getState().queue.some((e) => e.type === "season"));
+  await fresh0();
+  const LATE = "2026-12-20";                                      // la 12 cerró hace 14 días
+  S.getState().syncFromStats(mkS(in12, {}, LATE), LATE, false);
+  ok("13 primera vez 14 días después del cierre: silencio (sin resúmenes retroactivos)", Object.keys(S.getState().seasonLog).length === 0 && !S.getState().queue.some((e) => e.type === "season") && S.getState().seasonCursor === 12);
+
+  // defensa: el premio ya está cobrado pero el cursor quedó atrasado (p. ej. un respaldo parcial) → NO se paga de nuevo
+  mem.set(KEY, JSON.stringify({ xp: 0, bonusXp: 100, claimed: { "2026-11-09:season": 100 }, seasonCursor: 11 }));
+  S.setState({ queue: [] });
+  await S.getState().load();
+  const bGuard = bonus0();
+  S.getState().syncFromStats(mkS(in12, {}, NEXT), NEXT, false);
+  ok("13 el premio de temporada ya cobrado no se paga de nuevo aunque el cursor esté atrasado", bonus0() === bGuard && cl()["2026-11-09:season"] === 100, [bonus0() - bGuard, cl()]);
+  ok("13 …pero el resumen sí se guarda", !!S.getState().seasonLog["11"] && S.getState().seasonLog["11"].completed === true);
+
+  // marcos de temporada
+  ok("13 una temporada completada se cuenta", countCompletedSeasons(S.getState().seasonLog) === 1 && useSeasonsDone() === 1);
+  ok("13 marco de temporada desbloqueado se aplica", resolveActiveFrame("season_1", 0, [], 9, 1).id === "season_1");
+  ok("13 marco de temporada BLOQUEADO vuelve al rango", resolveActiveFrame("season_3", 0, [], 9, 1).label === "Oro III");
+  ok("13 el rango no cambia por tener marco de temporada", resolveActiveFrame("auto", 0, [], 9, 12).label === "Oro III");
+  ok("13 sin temporadas completadas no desbloquea nada", resolveActiveFrame("season_1", 0, [], 9, 0).label === "Oro III");
+
+  // no completada: se registra y se celebra, pero sin XP extra
+  await fresh0();
+  S.getState().syncFromStats(mkS(dayRange("2026-11-09", 5)), SEA, false);
+  const b2 = bonus0();
+  S.getState().syncFromStats(mkS(dayRange("2026-11-09", 5), {}, NEXT), NEXT, false);
+  ok("13 temporada no completada: se registra y se celebra", S.getState().seasonLog["11"] && S.getState().seasonLog["11"].completed === false && S.getState().queue.some((e) => e.type === "season"));
+  ok("13 temporada no completada: sin bono (sin castigo, solo sin premio)", cl()["2026-11-09:season"] === undefined && bonus0() === b2, [cl(), bonus0() - b2]);
+  ok("13 una no completada NO cuenta para los marcos", countCompletedSeasons(S.getState().seasonLog) === 0);
+
+  // temporada vacía: no se muestra nada negativo
+  await fresh0();
+  S.getState().syncFromStats(mkS([]), SEA, false);
+  S.getState().syncFromStats(mkS([], {}, NEXT), NEXT, false);
+  ok("13 temporada vacía: ni resumen ni aviso (nada que castigue)", Object.keys(S.getState().seasonLog).length === 0 && !S.getState().queue.some((e) => e.type === "season") && S.getState().seasonCursor === 12);
+
+  // varias temporadas sin abrir la app: se guardan todas, se celebra la última con datos
+  mem.set(KEY, JSON.stringify({ xp: 0, claimed: {}, seasonCursor: 9 }));
+  S.setState({ queue: [] });
+  await S.getState().load();
+  const d10 = dayRange("2026-09-14", 13, 2);          // temporada 10 (índice 9): 14-sep … 11-oct
+  const d11 = dayRange("2026-10-12", 4);              // temporada 11 (índice 10): 12-oct … 8-nov
+  S.getState().syncFromStats(mkS([...d10, ...d11], {}, NEXT), NEXT, false);
+  const keys = Object.keys(S.getState().seasonLog).sort();
+  ok("13 varias temporadas sin abrir: se guardan las que tuvieron actividad", keys.join() === "10,9", keys);
+  ok("13 y se celebra solo la última", S.getState().queue.filter((e) => e.type === "season").length === 1 && S.getState().queue.find((e) => e.type === "season").index === 10);
+  ok("13 el premio de meta solo en las completadas (la 10 sí, la 11 no)", cl()["2026-09-14:season"] === 100 && cl()["2026-10-12:season"] === undefined, cl());
+
+  // ===== 14) REGRESO TRAS UNA PAUSA =====
+  await fresh0();
+  const bc = bonus0();
+  S.getState().syncFromStats(mkS(["2026-11-20", SEA]), SEA, false);   // 14 días de descanso
+  ok("14 regreso tras 14 días: se celebra", S.getState().queue.some((e) => e.type === "comeback" && e.rest === 14 && e.xp === 25), S.getState().queue);
+  ok("14 +25 XP, una vez", cl()[SEA + ":comeback"] === 25 && bonus0() - bc === 25, [cl(), bonus0() - bc]);
+  S.getState().syncFromStats(mkS(["2026-11-20", SEA]), SEA, false);
+  ok("14 sincronizar de nuevo no lo repite", bonus0() - bc === 25 && S.getState().queue.filter((e) => e.type === "comeback").length === 1);
+  ok("14 el regreso no toca el rango ni el XP máximo", S.getState().xpPeak >= 0 && S.getState().rankPeak >= 0);
+  await fresh0();
+  S.getState().syncFromStats(mkS(["2026-12-01", SEA]), SEA, false);    // solo 3 días de descanso
+  ok("14 una pausa corta no es 'regreso'", !S.getState().queue.some((e) => e.type === "comeback") && cl()[SEA + ":comeback"] === undefined);
+  await fresh0();
+  S.getState().syncFromStats(mkS(["2026-11-01"]), SEA, false);          // hoy NO entrenó
+  ok("14 si hoy no entrenó no hay regreso", !S.getState().queue.some((e) => e.type === "comeback"));
+
+  // los bonos nuevos NO cuentan como "retos semanales" para Disciplina
+  await fresh0();
+  S.getState().syncFromStats(mkS(["2026-11-20", SEA]), SEA, false);
+  S.getState().syncFromStats(mkS(["2026-11-20", SEA], {}, NEXT), NEXT, false);
+  const weekly = Object.keys(cl()).filter((k) => !k.endsWith(":perfect") && !k.includes(":busy_") && !k.endsWith(":comeback") && !k.endsWith(":season")).length;
+  const perf = Object.keys(cl()).filter((k) => k.endsWith(":perfect")).length;
+  const apx = S.getState().attrPoints;
+  ok("14 el regreso quedó cobrado (hay un bono que NO es reto semanal)", Object.keys(cl()).some((k) => k.endsWith(":comeback")), Object.keys(cl()));
+  ok("14 Disciplina = días×20 + racha×5 + SOLO retos semanales×10 + perfectas×60 (el regreso no suma como reto)", apx.disciplina === 2 * 20 + 3 * 5 + weekly * 10 + perf * 60, [apx.disciplina, 2 * 20 + 3 * 5 + weekly * 10 + perf * 60, Object.keys(cl())]);
+
+  // ===== 15) PRIVACIDAD DE LAS TARJETAS =====
+  mem.set(KEY, JSON.stringify({ xp: 0, claimed: {} }));
+  await S.getState().load();
+  ok("15 por defecto se muestra todo (como antes)", JSON.stringify(S.getState().share) === JSON.stringify(SO.DEFAULT_SHARE) && Object.values(S.getState().share).every(Boolean));
+  S.getState().setShareOption("name", false);
+  S.getState().setShareOption("volume", false);
+  ok("15 ocultar nombre y volumen", S.getState().share.name === false && S.getState().share.volume === false && S.getState().share.rank === true);
+  await tick();
+  ok("15 la preferencia se guarda", JSON.parse(mem.get(KEY)).share.name === false);
+  await S.getState().load();
+  ok("15 la preferencia sobrevive al reinicio", S.getState().share.name === false && S.getState().share.volume === false);
+  mem.set(KEY, JSON.stringify({ xp: 0, share: "basura" }));
+  await S.getState().load();
+  ok("15 dato corrupto = valores por defecto", Object.values(S.getState().share).every(Boolean));
+  mem.set(KEY, JSON.stringify({ xp: 0, share: { name: false, rank: "sí", volume: 0 } }));
+  await S.getState().load();
+  ok("15 solo se aceptan booleanos (lo demás vuelve al defecto)", S.getState().share.name === false && S.getState().share.rank === true && S.getState().share.volume === true, S.getState().share);
+  ok("15 sanitizeShare completa lo que falta", JSON.stringify(SO.sanitizeShare({ attrs: false })) === JSON.stringify({ ...SO.DEFAULT_SHARE, attrs: false }));
+
+  // ===== 16) Guardado antiguo (de antes de la fase 4) =====
+  S.setState({ queue: [] });
+  mem.set(KEY, JSON.stringify({ photoUri: null, xp: 2500, bonusXp: 0, claimed: {}, celebratedLevel: 3, xpPeak: 2500, rankPeak: 5, celebratedRank: 5, attrPoints: { fuerza: 10, resistencia: 0, disciplina: 5 } }));
+  await S.getState().load();
+  ok("16 guardado previo: cursor -1, sin temporadas, privacidad por defecto", S.getState().seasonCursor === -1 && Object.keys(S.getState().seasonLog).length === 0 && Object.values(S.getState().share).every(Boolean));
+  S.getState().syncFromStats(mkS(dayRange("2026-11-09", 3)), SEA, false);
+  ok("16 primera sincronización: sin avisos retroactivos", !S.getState().queue.some((e) => e.type === "season" || e.type === "comeback") && S.getState().seasonCursor === 11);
 
   console.log(`\n${pass} comprobaciones OK, ${fail} fallaron`);
   process.exit(fail ? 1 : 0);

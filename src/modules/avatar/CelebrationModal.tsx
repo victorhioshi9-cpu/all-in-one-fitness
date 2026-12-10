@@ -10,12 +10,14 @@ import { useAvatarStore } from "./avatarStore";
 import { tierById } from "./frames";
 import { rankLookForIndex, RANK_NAMES, mainOf } from "./ranks";
 import { eventById } from "./events";
+import { SEASON_COMPLETE_XP } from "./progression";
 
 export const CelebrationModal: React.FC = () => {
   const ev = useAvatarStore((s) => s.queue[0]);
   const qlen = useAvatarStore((s) => s.queue.length);
   const days = useAvatarStore((s) => s.tenureDays);
   const xp = useAvatarStore((s) => s.xp);
+  const seasonLog = useAvatarStore((s) => s.seasonLog);
   const uri = useAvatarStore((s) => s.photoUri);
   const dismiss = useAvatarStore((s) => s.dismissCelebration);
   const selectFrame = useAvatarStore((s) => s.selectFrame);
@@ -51,6 +53,31 @@ export const CelebrationModal: React.FC = () => {
       : `${xp.toLocaleString("es-PE")} XP acumulada. Tu rango nunca baja.`;
     cta = "Lucirlo";
     visual = <AvatarFrame size={150} uri={uri} tier={look} initial={initial} />;
+  } else if (ev.type === "season") {
+    const sum = seasonLog[String(ev.index)];
+    border = colors.accent;
+    kicker = "¡CERRÓ LA TEMPORADA!";
+    big = `TEMPORADA ${ev.index + 1}`;
+    sub = sum
+      ? `${sum.daysTrained} de ${sum.goalDays} días entrenados. ${sum.completed ? `¡Meta cumplida! +${SEASON_COMPLETE_XP} XP.` : "Cada día cuenta: empieza una temporada nueva."} Tu rango no cambia.`
+      : "Empieza una temporada nueva. Tu rango no cambia.";
+    cta = "¡Genial!";
+    visual = (
+      <View style={styles.levelBadge}>
+        <Icon name="trophy" size={64} color={colors.prGold} />
+      </View>
+    );
+  } else if (ev.type === "comeback") {
+    border = colors.accent;
+    kicker = "¡BIENVENIDO DE VUELTA!";
+    big = `+${ev.xp} XP`;
+    sub = `Volviste tras ${ev.rest} días de descanso. Tu rango y tu XP siguen intactos.`;
+    cta = "¡A darle!";
+    visual = (
+      <View style={styles.levelBadge}>
+        <Icon name="flame" size={64} color={colors.accent} />
+      </View>
+    );
   } else if (ev.type === "event") {
     const e = eventById(ev.id);
     if (!e) { dismiss(); return null; }

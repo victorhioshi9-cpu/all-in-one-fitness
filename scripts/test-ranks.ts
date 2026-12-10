@@ -111,5 +111,18 @@ eq("fusión de atributos: máximo por atributo", JSON.parse(mergeAvatarProgress(
 eq("fusión: respaldo antiguo sin atributos no los borra", JSON.parse(mergeAvatarProgress(la, JSON.stringify({ xp: 5 }))).attrPoints, { fuerza: 500, resistencia: 10, disciplina: 0 });
 eq("fusión: local antiguo sin atributos toma los del respaldo", JSON.parse(mergeAvatarProgress(JSON.stringify({ xp: 5 }), ra)).attrPoints, { fuerza: 100, resistencia: 90, disciplina: 50 });
 
+// ---------------- temporadas y privacidad en la fusión (fase 4) ----------------
+const sumA = (days: number) => ({ index: 10, number: 11, daysTrained: days, completed: days >= 12 });
+const lt = JSON.stringify({ xp: 1, seasonCursor: 10, seasonLog: { "10": sumA(8), "9": sumA(3) }, share: { name: false } });
+const rt = JSON.stringify({ xp: 1, seasonCursor: 12, seasonLog: { "10": sumA(12), "11": sumA(5) }, share: { name: true, rank: false } });
+const mt = JSON.parse(mergeAvatarProgress(lt, rt));
+eq("fusión de temporadas: unión de índices", Object.keys(mt.seasonLog).sort(), ["10", "11", "9"]);
+eq("fusión de temporadas: gana el resumen con más días", mt.seasonLog["10"].daysTrained, 12);
+eq("fusión de temporadas: cursor máximo", mt.seasonCursor, 12);
+eq("fusión de privacidad: manda lo local", mt.share, { name: false });
+eq("fusión: respaldo sin temporadas no borra las locales", Object.keys(JSON.parse(mergeAvatarProgress(lt, JSON.stringify({ xp: 1 }))).seasonLog).sort(), ["10", "9"]);
+eq("fusión: teléfono nuevo toma las temporadas del respaldo", Object.keys(JSON.parse(mergeAvatarProgress(null, rt)).seasonLog).sort(), ["10", "11"]);
+eq("fusión: seasonLog corrupto no rompe", JSON.parse(mergeAvatarProgress(JSON.stringify({ xp: 1, seasonLog: "x" }), rt)).seasonLog["11"].daysTrained, 5);
+
 console.log(`\n${pass} pruebas OK, ${fail} fallaron`);
 if (fail > 0) process.exit(1);
