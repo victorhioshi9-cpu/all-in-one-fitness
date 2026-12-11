@@ -35,6 +35,7 @@ import {
   ROUTINES, ROUTINES_BY_DAY, DAYS_OF_WEEK, estimateRoutineMinutes,
   summarizeSetsReps, type Routine, type RoutineBlock
 } from "./routineLibrary";
+import { PLAN_TEMPLATES, type PlanTemplate, estimatePlanMinutes, totalExercisesInPlan } from "./planTemplates";
 import { EXERCISE_PRESETS, type ExercisePreset } from "@/modules/biomechanics/exercisePresets";
 
 type ToolKind = "plate" | "hiit" | "rest" | "heatmap" | "summary" | null;
@@ -76,6 +77,8 @@ export const WorkoutsScreen: React.FC = () => {
   const [personalRoutine, setPersonalRoutine] = useState<PersonalBlock[]>([]);
   const [showPersonalEditor, setShowPersonalEditor] = useState(false);
   const [showExercisePicker, setShowExercisePicker] = useState(false);
+  const [showPlanPicker, setShowPlanPicker] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<PlanTemplate | null>(null);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -272,6 +275,21 @@ export const WorkoutsScreen: React.FC = () => {
         </View>
       )}
 
+      {/* Planes predefinidos */}
+      <Text style={styles.sectionTitle}>Planes predefinidos</Text>
+      <View style={styles.toolsRow}>
+        {PLAN_TEMPLATES.map((plan) => (
+          <Pressable
+            key={plan.id}
+            style={styles.toolBtn}
+            onPress={() => { setSelectedPlan(plan); setShowPlanPicker(true); }}
+          >
+            <Glyph emoji={plan.emoji} size={18} color={colors.accent} />
+            <Text style={styles.toolText} numberOfLines={1}>{plan.name.split(" ")[0]}</Text>
+          </Pressable>
+        ))}
+      </View>
+
       {/* Tools */}
       <Text style={styles.sectionTitle}>Herramientas</Text>
       <View style={styles.toolsRow}>
@@ -332,6 +350,75 @@ export const WorkoutsScreen: React.FC = () => {
           </Pressable>
         )}
       />
+
+      {/* === Modal: detalle de plan predefinido === */}
+      <Modal visible={showPlanPicker && selectedPlan !== null} animationType="slide" transparent={false}>
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <Pressable onPress={() => { setShowPlanPicker(false); setSelectedPlan(null); }} hitSlop={12}>
+              <Text style={styles.closeText}>‹ Cerrar</Text>
+            </Pressable>
+            <Text style={styles.modalTitleSmall} numberOfLines={1}>{selectedPlan?.name ?? "Plan"}</Text>
+            <View style={{ width: 60 }} />
+          </View>
+          {selectedPlan && (
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: spacing.md, paddingBottom: 40 }}>
+              <Text style={{ fontSize: 32, textAlign: "center", marginBottom: 8 }}>{selectedPlan.emoji}</Text>
+              <Text style={{ color: colors.accent, fontSize: 14, textAlign: "center", fontWeight: "700", marginBottom: 4 }}>{selectedPlan.tagline}</Text>
+              <Text style={{ color: colors.text, fontSize: 14, textAlign: "center", marginBottom: 16, lineHeight: 20 }}>{selectedPlan.description}</Text>
+              <View style={{ flexDirection: "row", justifyContent: "center", gap: 16, marginBottom: 16 }}>
+                <View style={{ alignItems: "center" }}>
+                  <Text style={{ color: colors.accent, fontSize: 18, fontWeight: "800" }}>{selectedPlan.daysPerWeek}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 11 }}>días/sem</Text>
+                </View>
+                <View style={{ alignItems: "center" }}>
+                  <Text style={{ color: colors.accent, fontSize: 18, fontWeight: "800" }}>{selectedPlan.routines.length}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 11 }}>rutinas</Text>
+                </View>
+                <View style={{ alignItems: "center" }}>
+                  <Text style={{ color: colors.accent, fontSize: 18, fontWeight: "800" }}>{totalExercisesInPlan(selectedPlan)}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 11 }}>ejercicios</Text>
+                </View>
+                <View style={{ alignItems: "center" }}>
+                  <Text style={{ color: colors.accent, fontSize: 18, fontWeight: "800" }}>~{estimatePlanMinutes(selectedPlan)}</Text>
+                  <Text style={{ color: colors.textMuted, fontSize: 11 }}>min/rutina</Text>
+                </View>
+              </View>
+              <View style={{ flexDirection: "row", justifyContent: "center", gap: 8, marginBottom: 20 }}>
+                <Text style={{ color: colors.textMuted, fontSize: 12, backgroundColor: colors.surface, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>{selectedPlan.difficulty}</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 12, backgroundColor: colors.surface, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>{selectedPlan.durationWeeks}</Text>
+                <Text style={{ color: colors.textMuted, fontSize: 12, backgroundColor: colors.surface, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>{selectedPlan.focus}</Text>
+              </View>
+              <Text style={{ color: colors.bright, fontSize: 16, fontWeight: "700", marginBottom: 12 }}>Rutinas del plan</Text>
+              {selectedPlan.routines.map((r) => (
+                <Pressable
+                  key={r.id}
+                  onPress={() => { setShowPlanPicker(false); setRoutineDetail(r); }}
+                  style={({ pressed }) => ({
+                    backgroundColor: colors.surface,
+                    borderRadius: 12,
+                    padding: 14,
+                    marginBottom: 10,
+                    borderWidth: 1,
+                    borderColor: colors.dim,
+                    opacity: pressed ? 0.85 : 1,
+                  })}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <Text style={{ fontSize: 24 }}>{r.emoji}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: colors.bright, fontSize: 15, fontWeight: "700" }}>{r.name}</Text>
+                      <Text style={{ color: colors.textMuted, fontSize: 12 }}>{r.dayOfWeek} · {r.focus}</Text>
+                      <Text style={{ color: colors.accent, fontSize: 11, marginTop: 2 }}>{r.blocks.length} ejercicios · ~{estimateRoutineMinutes(r)} min</Text>
+                    </View>
+                    <Text style={{ color: colors.accent, fontSize: 20 }}>›</Text>
+                  </View>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      </Modal>
 
       {/* === Modal: detalle de rutina === */}
       <Modal visible={routineDetail !== null} animationType="slide" transparent={false}>
